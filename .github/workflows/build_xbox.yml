@@ -46,9 +46,9 @@ jobs:
           nuget install ANGLE.WindowsStore -Version 2.1.13 -OutputDirectory packages
           
           # Copiar DLLs de ANGLE para UWP x64
-          $angleDlls = Get-ChildItem -Path "packages\ANGLE.WindowsStore*\bin\UAP\x64" -Filter "*.dll"
+          $angleDlls = Get-ChildItem -Path packages -Filter "*.dll" -Recurse | Where-Object { $_.FullName -like "*x64*" }
           foreach ($dll in $angleDlls) {
-            Copy-Item $dll.FullName -Destination "staging\"
+            Copy-Item $dll.FullName -Destination "staging\" -Force
             Write-Host "Copiado $($dll.Name) a staging"
           }
 
@@ -56,7 +56,7 @@ jobs:
         shell: cmd
         run: |
           echo Compilando ejecutable nativo UWP C++/CX con CoreApplication para Xbox...
-          cl.exe /nologo /ZW /EHsc /MD /DWINAPI_FAMILY=WINAPI_FAMILY_APP /D_UNICODE /DUNICODE src\main.cpp /link /APPCONTAINER /SUBSYSTEM:WINDOWS WindowsApp.lib /out:staging\BombSquad.exe
+          cl.exe /nologo /ZW /EHsc /MD /DWINAPI_FAMILY=WINAPI_FAMILY_APP /D_UNICODE /DUNICODE src\main.cpp /link /APPCONTAINER /SUBSYSTEM:WINDOWS WindowsApp.lib d3d11.lib dxgi.lib /out:staging\BombSquad.exe
           if %ERRORLEVEL% neq 0 exit /b %ERRORLEVEL%
 
       - name: Create Self-Signed Certificate for Xbox Dev Mode
