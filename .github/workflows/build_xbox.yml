@@ -58,6 +58,10 @@ jobs:
         run: |
           Write-Host "Configurando Ballistica y descargando prerequisitos de efrocache..."
           cd submodules\ballistica
+          if (Test-Path "..\..\patches\platform_windows_xbox.patch") {
+            git apply --verbose "..\..\patches\platform_windows_xbox.patch"
+            Write-Host "Parche platform_windows_xbox.patch aplicado con exito."
+          }
           python -m venv .venv
           .\.venv\Scripts\python -m pip install typing_extensions urllib3
           $env:PYTHONPATH = "tools"

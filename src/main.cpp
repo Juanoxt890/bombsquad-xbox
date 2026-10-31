@@ -8,8 +8,10 @@
 #include <cmath>
 
 #define GL_GLEXT_PROTOTYPES 1
+#define EGL_EGLEXT_PROTOTYPES 1
 #include <EGL/egl.h>
 #include <EGL/eglext.h>
+#include <EGL/eglext_angle.h>
 #include <GLES2/gl2.h>
 #include <angle_windowsstore.h>
 

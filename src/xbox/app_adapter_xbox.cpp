@@ -6,7 +6,6 @@
 #include "ballistica/base/base.h"
 #include "ballistica/base/input/input.h"
 #include "ballistica/base/graphics/support/graphics_client_context.h"
-#include "ballistica/shared/foundation/input_types.h"
 
 namespace ballistica::xbox {
 

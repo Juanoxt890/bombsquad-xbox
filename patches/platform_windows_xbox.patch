@@ -1,0 +1,42 @@
+diff --git a/src/ballistica/core/platform/windows/platform_windows.cc b/src/ballistica/core/platform/windows/platform_windows.cc
+index c4992d97b..6b6593c48 100644
+--- a/src/ballistica/core/platform/windows/platform_windows.cc
++++ b/src/ballistica/core/platform/windows/platform_windows.cc
+@@ -6,7 +6,9 @@
+ #include <direct.h>
+ #include <fcntl.h>
+ #include <io.h>
++#if !BA_XBOX_BUILD
+ #include <netlistmgr.h>
++#endif
+ #include <objbase.h>
+ #include <ocidl.h>
+ #include <rpc.h>
+@@ -1565,6 +1567,7 @@ void PlatformWindows::GetTextBoundsAndWidth(const std::string& text, Rect* r,
+ // Network availability monitoring (Windows Network List Manager)
+ // ---------------------------------------------------------------------------
+ 
++#if !BA_XBOX_BUILD
+ // COM event sink for INetworkListManagerEvents. Forwards
+ // connectivity-changed notifications to PlatformWindows::OnNetAvailChanged.
+ class NetworkEventSink_ final : public INetworkListManagerEvents {
+@@ -1672,6 +1675,7 @@ static void RunWindowsNetworkMonitor_() {
+     Sleep(INFINITE);
+   }
+ }
++#endif
+ 
+ void PlatformWindows::OnNetAvailChanged(bool available) {
+   if (auto* p = dynamic_cast<PlatformWindows*>(g_core->platform)) {
+@@ -1680,7 +1684,11 @@ void PlatformWindows::OnNetAvailChanged(bool available) {
+ }
+ 
+ void PlatformWindows::DoStartNetworkAvailabilityMonitoring() {
++#if BA_XBOX_BUILD
++  PlatformWindows::OnNetAvailChanged(true);
++#else
+   std::thread(RunWindowsNetworkMonitor_).detach();
++#endif
+ }
+ 
+ }  // namespace ballistica::core
