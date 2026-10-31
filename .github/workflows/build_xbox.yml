@@ -136,7 +136,11 @@ jobs:
             }
           } else {
             if (Test-Path "staging\BallisticaKitXbox.exe") {
+              $exeItem = Get-Item "staging\BallisticaKitXbox.exe"
+              Write-Host "BallisticaKitXbox.exe generado con éxito! Tamaño: $($exeItem.Length) bytes ($([math]::Round($exeItem.Length / 1MB, 2)) MB)"
               Copy-Item "staging\BallisticaKitXbox.exe" -Destination "staging\BombSquad.exe" -Force
+            } else {
+              Write-Warning "MSBuild tuvo exit code 0 pero no se encontró staging\BallisticaKitXbox.exe"
             }
           }
 
