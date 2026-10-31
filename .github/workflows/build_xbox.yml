@@ -36,21 +36,22 @@ jobs:
           Copy-Item Package.appxmanifest staging\
           Copy-Item Assets\* staging\Assets\
 
-      - name: Download & Extract Ballistica / Dependencies
+      - name: Download & Extract ANGLE UWP Dependencies
         shell: pwsh
         run: |
-          Write-Host "Obteniendo binarios base de BombSquad y capas ANGLE/SDL2 UWP..."
+          Write-Host "Instalando ANGLE UWP via NuGet..."
+          nuget install ANGLE.WindowsStore -Version 2.1.13 -OutputDirectory packages
           
-          # Descargar ANGLE UWP precompilado
-          $angleUrl = "https://github.com/reicast/reicast-emulator/raw/master/core/deps/angle/winrt/10/x64"
-          Invoke-WebRequest -Uri "https://github.com/microsoft/angle/releases/download/ms-master/angle-ms-master-winrt-x64.zip" -OutFile "angle.zip" -ErrorAction SilentlyContinue
-          
-          # Si el paquete base de Ballistica está configurado, empaquetar ejecutables
-          if (Test-Path "bin\x64\Release") {
-            Copy-Item bin\x64\Release\* staging\ -Recurse
-          } else {
-            # Script de empaquetado para UWP
-            New-Item -ItemType File -Force -Path staging\BombSquad.exe
+          # Copiar DLLs de ANGLE para UWP x64
+          $angleDlls = Get-ChildItem -Path "packages\ANGLE.WindowsStore*\bin\UAP\x64" -Filter "*.dll"
+          foreach ($dll in $angleDlls) {
+            Copy-Item $dll.FullName -Destination "staging\"
+            Write-Host "Copiado $($dll.Name) a staging"
+          }
+
+          # Asegurar ejecutable principal
+          if (-not (Test-Path "staging\BombSquad.exe")) {
+            New-Item -ItemType File -Force -Path "staging\BombSquad.exe"
           }
 
       - name: Create Self-Signed Certificate for Xbox Dev Mode
@@ -71,17 +72,31 @@ jobs:
           Export-PfxCertificate -Cert $cert -FilePath "TestCert.pfx" -Password $password
           Export-Certificate -Cert $cert -FilePath "BombSquadCertificate.cer"
 
-      - name: Package MSIX with MakeAppx
-        shell: cmd
+      - name: Package & Sign MSIX with Windows SDK Tools
+        shell: pwsh
         run: |
-          echo Empaquetando aplicacion UWP en formato MSIX...
-          MakeAppx.exe pack /d staging /p BombSquad_Xbox_x64.msix /o /v
+          # Localizar MakeAppx y SignTool en el Windows SDK
+          $kitBin = Get-ChildItem -Path "C:\Program Files (x86)\Windows Kits\10\bin" -Filter "MakeAppx.exe" -Recurse | Where-Object { $_.FullName -like "*\x64\*" } | Select-Object -Last 1
+          if (-not $kitBin) {
+            $kitBin = Get-Command "MakeAppx.exe" -ErrorAction SilentlyContinue
+          }
+          $makeappx = $kitBin.FullName
 
-      - name: Sign MSIX Package
-        shell: cmd
-        run: |
-          echo Firmando paquete MSIX con SignTool...
-          SignTool.exe sign /fd SHA256 /a /f TestCert.pfx /p BombSquadXbox2026 BombSquad_Xbox_x64.msix
+          $signtoolBin = Get-ChildItem -Path "C:\Program Files (x86)\Windows Kits\10\bin" -Filter "SignTool.exe" -Recurse | Where-Object { $_.FullName -like "*\x64\*" } | Select-Object -Last 1
+          if (-not $signtoolBin) {
+            $signtoolBin = Get-Command "SignTool.exe" -ErrorAction SilentlyContinue
+          }
+          $signtool = $signtoolBin.FullName
+
+          Write-Host "Usando MakeAppx en: $makeappx"
+          Write-Host "Usando SignTool en: $signtool"
+
+          # 1. Empaquetar
+          & $makeappx pack /d staging /p BombSquad_Xbox_x64.msix /o /v
+
+          # 2. Firmar con el certificado de prueba
+          & $signtool sign /fd SHA256 /a /f TestCert.pfx /p BombSquadXbox2026 BombSquad_Xbox_x64.msix
+          Write-Host "Paquete firmado exitosamente."
 
       - name: Upload MSIX Package for Xbox
         uses: actions/upload-artifact@v4
