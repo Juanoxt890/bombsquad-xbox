@@ -3,6 +3,7 @@
 
 #define BA_VARIANT "generic"
 #define BA_VARIANT_GENERIC 1
+#define BA_XBOX_BUILD 1
 
 #define BA_PLATFORM_WINDOWS 1
 #define BA_OPENGL_IS_ES 1
