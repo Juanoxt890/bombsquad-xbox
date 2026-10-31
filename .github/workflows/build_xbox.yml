@@ -52,6 +52,32 @@ jobs:
             Write-Host "Copiado $($dll.Name) a staging"
           }
 
+      - name: Bundle Microsoft Visual C++ UWP Runtime Dependencies
+        shell: pwsh
+        run: |
+          Write-Host "Localizando e incrustando Microsoft.VCLibs UWP x64..."
+          New-Item -ItemType Directory -Force -Path dependencies
+
+          # 1. Buscar paquete VCLibs oficial en Windows SDK
+          $vclibs = Get-ChildItem -Path "C:\Program Files (x86)\Microsoft SDKs\Windows Kits\10\ExtensionSDKs\Microsoft.VCLibs" -Filter "Microsoft.VCLibs.x64.14.00.appx" -Recurse | Where-Object { $_.FullName -like "*Retail\x64*" } | Select-Object -First 1
+          if ($vclibs) {
+            Write-Host "Encontrado VCLibs en: $($vclibs.FullName)"
+            Copy-Item $vclibs.FullName -Destination "dependencies\Microsoft.VCLibs.x64.14.00.appx" -Force
+            # Descomprimir las DLLs directamente dentro de staging para que sea 100% autocontenido
+            Expand-Archive -Path $vclibs.FullName -DestinationPath "vclibs_extracted" -Force
+            Get-ChildItem -Path "vclibs_extracted" -Filter "*.dll" | ForEach-Object {
+              Copy-Item $_.FullName -Destination "staging\" -Force
+              Write-Host "Incrustado $($_.Name) en staging"
+            }
+          }
+
+          # 2. Copiar tambien cualquier _app.dll del VC Redist de Visual Studio
+          $appDlls = Get-ChildItem -Path "C:\Program Files\Microsoft Visual Studio" -Filter "*_app.dll" -Recurse | Where-Object { $_.FullName -like "*\x64\*" -and $_.FullName -like "*onecore*" }
+          foreach ($dll in $appDlls) {
+            Copy-Item $dll.FullName -Destination "staging\" -Force
+            Write-Host "Incrustado $($dll.Name) desde VC Redist"
+          }
+
       - name: Compile Native C++/CX UWP Executable for Xbox
         shell: cmd
         run: |
@@ -116,3 +142,4 @@ jobs:
           path: |
             BombSquad_Xbox_x64.msix
             BombSquadCertificate.cer
+            dependencies/*
