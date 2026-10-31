@@ -20,7 +20,7 @@ auto BaseBuildSwitches::CreateGraphics() -> Graphics* {
 }
 
 auto BaseBuildSwitches::CreateAppAdapter() -> AppAdapter* {
-  assert(g_core);
+  assert(core::g_core);
   return new ballistica::xbox::AppAdapterXbox();
 }
 

@@ -109,7 +109,7 @@ void AppAdapterXbox::OnScreenSizeChange() {
 }
 
 void AppAdapterXbox::PollXboxGamepads() {
-    if (!g_base || !g_base->input) return;
+    if (!base::g_base || !base::g_base->input) return;
 
     auto gamepads = winrt::Windows::Gaming::Input::Gamepad::Gamepads();
     for (auto const& pad : gamepads) {
