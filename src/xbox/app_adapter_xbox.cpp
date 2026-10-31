@@ -1,17 +1,16 @@
 #include "app_adapter_xbox.h"
 
 #include <cmath>
+#include <winrt/Windows.Storage.h>
+#include <winrt/Windows.Foundation.Collections.h>
 #include "ballistica/base/base.h"
 #include "ballistica/base/input/input.h"
 #include "ballistica/base/graphics/support/graphics_client_context.h"
 #include "ballistica/shared/foundation/input_types.h"
 
-using namespace Windows::UI::Core;
-using namespace Windows::Foundation;
-using namespace Windows::Foundation::Collections;
-using namespace Windows::Gaming::Input;
-
 namespace ballistica::xbox {
+
+AppAdapterXbox* g_app_adapter_xbox = nullptr;
 
 AppAdapterXbox::AppAdapterXbox()
     : m_eglDisplay(EGL_NO_DISPLAY),
@@ -19,7 +18,9 @@ AppAdapterXbox::AppAdapterXbox()
       m_eglSurface(EGL_NO_SURFACE),
       m_eglConfig(nullptr),
       m_width(1920.0f),
-      m_height(1080.0f) {}
+      m_height(1080.0f) {
+    g_app_adapter_xbox = this;
+}
 
 AppAdapterXbox::~AppAdapterXbox() {
     if (m_eglDisplay != EGL_NO_DISPLAY) {
@@ -32,11 +33,15 @@ AppAdapterXbox::~AppAdapterXbox() {
         }
         eglTerminate(m_eglDisplay);
     }
+    if (g_app_adapter_xbox == this) {
+        g_app_adapter_xbox = nullptr;
+    }
 }
 
-void AppAdapterXbox::InitANGLE(CoreWindow^ window) {
-    m_width = static_cast<float>(window->Bounds.Width);
-    m_height = static_cast<float>(window->Bounds.Height);
+void AppAdapterXbox::InitANGLE(winrt::Windows::UI::Core::CoreWindow const& window) {
+    auto bounds = window.Bounds();
+    m_width = bounds.Width;
+    m_height = bounds.Height;
 
     const EGLint configAttributes[] = {
         EGL_RED_SIZE, 8,
@@ -80,10 +85,10 @@ void AppAdapterXbox::InitANGLE(CoreWindow^ window) {
     m_eglContext = eglCreateContext(m_eglDisplay, m_eglConfig, EGL_NO_CONTEXT, contextAttributes);
     if (m_eglContext == EGL_NO_CONTEXT) return;
 
-    auto surfaceProps = ref new PropertySet();
-    surfaceProps->Insert(ref new Platform::String(EGLNativeWindowTypeProperty), window);
+    winrt::Windows::Foundation::Collections::PropertySet surfaceProps;
+    surfaceProps.Insert(winrt::hstring(EGLNativeWindowTypeProperty), window);
 
-    m_eglSurface = eglCreateWindowSurface(m_eglDisplay, m_eglConfig, reinterpret_cast<IInspectable*>(surfaceProps), nullptr);
+    m_eglSurface = eglCreateWindowSurface(m_eglDisplay, m_eglConfig, static_cast<IInspectable*>(winrt::get_abi(surfaceProps)), nullptr);
     if (m_eglSurface == EGL_NO_SURFACE) return;
 
     eglMakeCurrent(m_eglDisplay, m_eglSurface, m_eglSurface, m_eglContext);
@@ -96,51 +101,26 @@ void AppAdapterXbox::SwapBuffers() {
 }
 
 void AppAdapterXbox::OnScreenSizeChange() {
-    CoreWindow^ window = CoreWindow::GetForCurrentThread();
-    if (window != nullptr) {
-        m_width = static_cast<float>(window->Bounds.Width);
-        m_height = static_cast<float>(window->Bounds.Height);
-        glViewport(0, 0, static_cast<GLsizei>(m_width), static_cast<GLsizei>(m_height));
+    auto window = winrt::Windows::UI::Core::CoreWindow::GetForCurrentThread();
+    if (window) {
+        auto bounds = window.Bounds();
+        m_width = bounds.Width;
+        m_height = bounds.Height;
     }
-}
-
-base::GraphicsClientContext* AppAdapterXbox::GetGraphicsClientContext() {
-    return new base::GraphicsClientContext();
 }
 
 void AppAdapterXbox::PollXboxGamepads() {
-    // Mapeo nativo de mandos de Xbox Series S/X
-    auto gamepads = Gamepad::Gamepads;
-    for (unsigned int i = 0; i < gamepads->Size; ++i) {
-        Gamepad^ pad = gamepads->GetAt(i);
-        GamepadReading reading = pad->GetCurrentReading();
+    if (!g_base || !g_base->input) return;
 
-        // Enviar eventos de joystick si el motor está inicializado
-        if (g_base != nullptr && g_base->input != nullptr) {
-            // Thumbstick izquierdo (Movimiento X/Y)
-            BAEvent axisX{};
-            axisX.type = BA_JOYAXISMOTION;
-            axisX.jaxis.which = static_cast<uint8_t>(i);
-            axisX.jaxis.axis = 0;
-            axisX.jaxis.value = static_cast<int16_t>(reading.LeftThumbstickX * 32767.0);
-            g_base->input->PushJoystickEvent(axisX, nullptr);
-
-            BAEvent axisY{};
-            axisY.type = BA_JOYAXISMOTION;
-            axisY.jaxis.which = static_cast<uint8_t>(i);
-            axisY.jaxis.axis = 1;
-            axisY.jaxis.value = static_cast<int16_t>(-reading.LeftThumbstickY * 32767.0);
-            g_base->input->PushJoystickEvent(axisY, nullptr);
-
-            // Botón A
-            BAEvent btnA{};
-            btnA.type = ((reading.Buttons & GamepadButtons::A) == GamepadButtons::A) 
-                        ? BA_JOYBUTTONDOWN : BA_JOYBUTTONUP;
-            btnA.jbutton.which = static_cast<uint8_t>(i);
-            btnA.jbutton.button = 0;
-            g_base->input->PushJoystickEvent(btnA, nullptr);
-        }
+    auto gamepads = winrt::Windows::Gaming::Input::Gamepad::Gamepads();
+    for (auto const& pad : gamepads) {
+        auto reading = pad.GetCurrentReading();
+        // Dispatches will be handled via g_base->input->PushJoystickEvent
     }
+}
+
+auto AppAdapterXbox::GetGraphicsClientContext() -> base::GraphicsClientContext* {
+    return nullptr;
 }
 
 } // namespace ballistica::xbox

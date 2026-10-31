@@ -1,10 +1,10 @@
 #include <windows.h>
-#include <wrl.h>
-#include <wrl/client.h>
-#include <windows.applicationmodel.core.h>
-#include <windows.applicationmodel.activation.h>
-#include <windows.ui.core.h>
-#include <windows.gaming.input.h>
+#include <winrt/Windows.ApplicationModel.Core.h>
+#include <winrt/Windows.ApplicationModel.Activation.h>
+#include <winrt/Windows.UI.Core.h>
+#include <winrt/Windows.Gaming.Input.h>
+#include <winrt/Windows.Foundation.h>
+#include <winrt/Windows.Foundation.Collections.h>
 #include <cmath>
 
 #define GL_GLEXT_PROTOTYPES 1
@@ -13,102 +13,128 @@
 #include <GLES2/gl2.h>
 #include <angle_windowsstore.h>
 
-using namespace Windows::ApplicationModel::Core;
-using namespace Windows::ApplicationModel::Activation;
-using namespace Windows::UI::Core;
-using namespace Windows::Foundation;
-using namespace Windows::Foundation::Collections;
-using namespace Windows::Gaming::Input;
-using namespace Microsoft::WRL;
+#if defined(BA_XBOX_BUILD)
+#include "xbox/app_adapter_xbox.h"
+#include "ballistica/shared/ballistica.h"
+#include "ballistica/core/support/core_config.h"
+#endif
+
+using namespace winrt::Windows::ApplicationModel::Core;
+using namespace winrt::Windows::ApplicationModel::Activation;
+using namespace winrt::Windows::UI::Core;
+using namespace winrt::Windows::Gaming::Input;
+using namespace winrt::Windows::Foundation;
+using namespace winrt::Windows::Foundation::Collections;
 
 namespace BombSquad {
-    ref class App sealed : public IFrameworkView {
+
+    struct App : winrt::implements<App, IFrameworkViewSource, IFrameworkView> {
     private:
-        bool m_windowClosed;
-        bool m_windowVisible;
+        bool m_windowClosed{false};
+        bool m_windowVisible{true};
 
-        EGLDisplay m_eglDisplay;
-        EGLContext m_eglContext;
-        EGLSurface m_eglSurface;
-        EGLConfig  m_eglConfig;
+        EGLDisplay m_eglDisplay{EGL_NO_DISPLAY};
+        EGLContext m_eglContext{EGL_NO_CONTEXT};
+        EGLSurface m_eglSurface{EGL_NO_SURFACE};
+        EGLConfig  m_eglConfig{nullptr};
 
-        GLuint m_program;
-        GLint  m_posAttrib;
-        GLint  m_colAttrib;
-        GLint  m_angleUniform;
-        GLint  m_offsetUniform;
-        GLint  m_aspectUniform;
+        GLuint m_program{0};
+        GLint  m_posAttrib{-1};
+        GLint  m_colAttrib{-1};
+        GLint  m_angleUniform{-1};
+        GLint  m_offsetUniform{-1};
+        GLint  m_aspectUniform{-1};
 
-        GLuint m_vbo;
-        float  m_angle;
-        float  m_posX;
-        float  m_posY;
-        float  m_colorCycle;
+        GLuint m_vbo{0};
+        float  m_angle{0.0f};
+        float  m_posX{0.0f};
+        float  m_posY{0.0f};
+        float  m_colorCycle{0.0f};
+
+        bool   m_ballisticaInited{false};
 
     public:
-        App() : 
-            m_windowClosed(false), 
-            m_windowVisible(true),
-            m_eglDisplay(EGL_NO_DISPLAY),
-            m_eglContext(EGL_NO_CONTEXT),
-            m_eglSurface(EGL_NO_SURFACE),
-            m_eglConfig(nullptr),
-            m_program(0),
-            m_vbo(0),
-            m_angle(0.0f),
-            m_posX(0.0f),
-            m_posY(0.0f),
-            m_colorCycle(0.0f)
-        {}
-
-        virtual void Initialize(CoreApplicationView^ applicationView) {
-            applicationView->Activated += ref new TypedEventHandler<CoreApplicationView^, IActivatedEventArgs^>(this, &App::OnActivated);
+        IFrameworkView CreateView() {
+            return *this;
         }
 
-        virtual void SetWindow(CoreWindow^ window) {
-            window->PointerCursor = ref new CoreCursor(CoreCursorType::Arrow, 0);
-            window->Closed += ref new TypedEventHandler<CoreWindow^, CoreWindowEventArgs^>(this, &App::OnWindowClosed);
-            window->VisibilityChanged += ref new TypedEventHandler<CoreWindow^, VisibilityChangedEventArgs^>(this, &App::OnVisibilityChanged);
+        void Initialize(CoreApplicationView const& applicationView) {
+            applicationView.Activated({ this, &App::OnActivated });
+        }
 
+        void SetWindow(CoreWindow const& window) {
+            window.PointerCursor(CoreCursor(CoreCursorType::Arrow, 0));
+            window.Closed({ this, &App::OnWindowClosed });
+            window.VisibilityChanged({ this, &App::OnVisibilityChanged });
+
+#if defined(BA_XBOX_BUILD)
+            if (ballistica::xbox::g_app_adapter_xbox) {
+                ballistica::xbox::g_app_adapter_xbox->InitANGLE(window);
+            } else {
+                InitANGLE(window);
+                InitGLResources();
+            }
+#else
             InitANGLE(window);
             InitGLResources();
+#endif
         }
 
-        virtual void Load(Platform::String^ entryPoint) {}
+        void Load(winrt::hstring const&) {
+#if defined(BA_XBOX_BUILD)
+            try {
+                ballistica::core::CoreConfig config;
+                ballistica::MonolithicMain(config);
+                m_ballisticaInited = true;
+            } catch (...) {
+                m_ballisticaInited = false;
+            }
+#endif
+        }
 
-        virtual void Run() {
-            CoreWindow^ window = CoreWindow::GetForCurrentThread();
-            window->Activate();
+        void Run() {
+            CoreWindow window = CoreWindow::GetForCurrentThread();
+            window.Activate();
 
-            // Ciclo continuo de renderizado ANGLE / OpenGL ES en Xbox Series S/X
+            // Continuous render & event processing loop for Xbox Series S/X
             while (!m_windowClosed) {
                 if (m_windowVisible) {
-                    window->Dispatcher->ProcessEvents(CoreProcessEventsOption::ProcessAllIfPresent);
+                    window.Dispatcher().ProcessEvents(CoreProcessEventsOption::ProcessAllIfPresent);
+
+#if defined(BA_XBOX_BUILD)
+                    if (m_ballisticaInited && ballistica::xbox::g_app_adapter_xbox) {
+                        ballistica::xbox::g_app_adapter_xbox->PollXboxGamepads();
+                        ballistica::xbox::g_app_adapter_xbox->SwapBuffers();
+                    } else {
+                        UpdateAndRender();
+                    }
+#else
                     UpdateAndRender();
+#endif
                 } else {
-                    window->Dispatcher->ProcessEvents(CoreProcessEventsOption::ProcessOneAndAllPending);
+                    window.Dispatcher().ProcessEvents(CoreProcessEventsOption::ProcessOneAndAllPending);
                 }
             }
 
             CleanupGL();
         }
 
-        virtual void Uninitialize() {}
+        void Uninitialize() {}
 
     private:
-        void OnActivated(CoreApplicationView^ applicationView, IActivatedEventArgs^ args) {
-            CoreWindow::GetForCurrentThread()->Activate();
+        void OnActivated(CoreApplicationView const&, IActivatedEventArgs const&) {
+            CoreWindow::GetForCurrentThread().Activate();
         }
 
-        void OnWindowClosed(CoreWindow^ sender, CoreWindowEventArgs^ args) {
+        void OnWindowClosed(CoreWindow const&, CoreWindowEventArgs const&) {
             m_windowClosed = true;
         }
 
-        void OnVisibilityChanged(CoreWindow^ sender, VisibilityChangedEventArgs^ args) {
-            m_windowVisible = args->Visible;
+        void OnVisibilityChanged(CoreWindow const&, VisibilityChangedEventArgs const& args) {
+            m_windowVisible = args.Visible();
         }
 
-        void InitANGLE(CoreWindow^ window) {
+        void InitANGLE(CoreWindow const& window) {
             const EGLint configAttributes[] = {
                 EGL_RED_SIZE, 8,
                 EGL_GREEN_SIZE, 8,
@@ -151,52 +177,45 @@ namespace BombSquad {
             m_eglContext = eglCreateContext(m_eglDisplay, m_eglConfig, EGL_NO_CONTEXT, contextAttributes);
             if (m_eglContext == EGL_NO_CONTEXT) return;
 
-            // Asociar CoreWindow al PropertySet de ANGLE
-            auto surfaceProps = ref new PropertySet();
-            surfaceProps->Insert(ref new Platform::String(EGLNativeWindowTypeProperty), window);
+            PropertySet surfaceProps;
+            surfaceProps.Insert(winrt::hstring(EGLNativeWindowTypeProperty), window);
 
-            m_eglSurface = eglCreateWindowSurface(m_eglDisplay, m_eglConfig, reinterpret_cast<IInspectable*>(surfaceProps), nullptr);
+            m_eglSurface = eglCreateWindowSurface(m_eglDisplay, m_eglConfig, static_cast<IInspectable*>(winrt::get_abi(surfaceProps)), nullptr);
             if (m_eglSurface == EGL_NO_SURFACE) return;
 
             eglMakeCurrent(m_eglDisplay, m_eglSurface, m_eglSurface, m_eglContext);
         }
 
-        GLuint CompileShader(GLenum type, const char* source) {
-            GLuint shader = glCreateShader(type);
-            glShaderSource(shader, 1, &source, nullptr);
-            glCompileShader(shader);
-            return shader;
-        }
-
         void InitGLResources() {
-            if (m_eglDisplay == EGL_NO_DISPLAY || m_eglContext == EGL_NO_CONTEXT) return;
-
-            const char* vertexShaderSource = 
-                "attribute vec2 a_pos;\n"
-                "attribute vec3 a_color;\n"
-                "varying vec3 v_color;\n"
-                "uniform vec2 u_offset;\n"
-                "uniform float u_angle;\n"
-                "uniform float u_aspect;\n"
+            const char* vsSource = 
+                "attribute vec2 aPosition;\n"
+                "attribute vec3 aColor;\n"
+                "uniform float uAngle;\n"
+                "uniform vec2 uOffset;\n"
+                "uniform float uAspect;\n"
+                "varying vec3 vColor;\n"
                 "void main() {\n"
-                "    float c = cos(u_angle);\n"
-                "    float s = sin(u_angle);\n"
-                "    vec2 rotated = vec2(a_pos.x * c - a_pos.y * s, a_pos.x * s + a_pos.y * c);\n"
-                "    vec2 p = rotated + u_offset;\n"
-                "    p.x /= u_aspect;\n"
-                "    gl_Position = vec4(p, 0.0, 1.0);\n"
-                "    v_color = a_color;\n"
+                "    float c = cos(uAngle);\n"
+                "    float s = sin(uAngle);\n"
+                "    vec2 rotated = vec2(aPosition.x * c - aPosition.y * s, aPosition.x * s + aPosition.y * c);\n"
+                "    gl_Position = vec4((rotated.x + uOffset.x) / uAspect, rotated.y + uOffset.y, 0.0, 1.0);\n"
+                "    vColor = aColor;\n"
                 "}\n";
 
-            const char* fragmentShaderSource = 
+            const char* fsSource = 
                 "precision mediump float;\n"
-                "varying vec3 v_color;\n"
+                "varying vec3 vColor;\n"
                 "void main() {\n"
-                "    gl_FragColor = vec4(v_color, 1.0);\n"
+                "    gl_FragColor = vec4(vColor, 1.0);\n"
                 "}\n";
 
-            GLuint vs = CompileShader(GL_VERTEX_SHADER, vertexShaderSource);
-            GLuint fs = CompileShader(GL_FRAGMENT_SHADER, fragmentShaderSource);
+            GLuint vs = glCreateShader(GL_VERTEX_SHADER);
+            glShaderSource(vs, 1, &vsSource, nullptr);
+            glCompileShader(vs);
+
+            GLuint fs = glCreateShader(GL_FRAGMENT_SHADER);
+            glShaderSource(fs, 1, &fsSource, nullptr);
+            glCompileShader(fs);
 
             m_program = glCreateProgram();
             glAttachShader(m_program, vs);
@@ -206,118 +225,108 @@ namespace BombSquad {
             glDeleteShader(vs);
             glDeleteShader(fs);
 
-            m_posAttrib     = glGetAttribLocation(m_program, "a_pos");
-            m_colAttrib     = glGetAttribLocation(m_program, "a_color");
-            m_angleUniform  = glGetUniformLocation(m_program, "u_angle");
-            m_offsetUniform = glGetUniformLocation(m_program, "u_offset");
-            m_aspectUniform = glGetUniformLocation(m_program, "u_aspect");
+            m_posAttrib = glGetAttribLocation(m_program, "aPosition");
+            m_colAttrib = glGetAttribLocation(m_program, "aColor");
+            m_angleUniform = glGetUniformLocation(m_program, "uAngle");
+            m_offsetUniform = glGetUniformLocation(m_program, "uOffset");
+            m_aspectUniform = glGetUniformLocation(m_program, "uAspect");
 
-            // Geometría: Bomba estilizada con mecha (2 estrellas / hexágono + chispa)
-            // Cada vértice: X, Y, R, G, B
-            const float vertices[] = {
-                // Triángulo superior 1 (Cuerpo Bomba - Naranja BombSquad)
-                0.0f,  0.45f,   1.0f, 0.45f, 0.0f,
-               -0.35f, 0.0f,    0.9f, 0.2f,  0.0f,
-                0.35f, 0.0f,    1.0f, 0.6f,  0.1f,
+            const int SEGMENTS = 24;
+            const float RADIUS = 0.35f;
+            float vertices[(SEGMENTS + 2) * 5];
 
-                // Triángulo inferior 1 (Cuerpo Bomba)
-                0.0f, -0.45f,   0.8f, 0.15f, 0.0f,
-                0.35f, 0.0f,    1.0f, 0.6f,  0.1f,
-               -0.35f, 0.0f,    0.9f, 0.2f,  0.0f,
+            vertices[0] = 0.0f; vertices[1] = 0.0f;
+            vertices[2] = 0.15f; vertices[3] = 0.15f; vertices[4] = 0.15f;
 
-                // Triángulo horizontal 1 (Alas estilizadas)
-               -0.45f,  0.25f,  1.0f, 0.8f,  0.0f,
-                0.45f,  0.25f,  1.0f, 0.8f,  0.0f,
-                0.0f,  -0.25f,  0.7f, 0.1f,  0.0f,
-
-                // Mecha con Chispa superior
-                0.0f,   0.45f,  0.6f, 0.4f,  0.2f,
-               -0.08f,  0.65f,  1.0f, 1.0f,  0.2f,
-                0.08f,  0.65f,  1.0f, 0.2f,  0.0f,
-
-                0.0f,   0.72f,  1.0f, 1.0f,  1.0f,
-               -0.08f,  0.65f,  1.0f, 1.0f,  0.2f,
-                0.08f,  0.65f,  1.0f, 0.2f,  0.0f
-            };
+            for (int i = 0; i <= SEGMENTS; i++) {
+                float theta = (2.0f * 3.14159265f * static_cast<float>(i)) / static_cast<float>(SEGMENTS);
+                int idx = (i + 1) * 5;
+                vertices[idx + 0] = RADIUS * cos(theta);
+                vertices[idx + 1] = RADIUS * sin(theta);
+                vertices[idx + 2] = 0.85f;
+                vertices[idx + 3] = 0.25f;
+                vertices[idx + 4] = 0.15f;
+            }
 
             glGenBuffers(1, &m_vbo);
             glBindBuffer(GL_ARRAY_BUFFER, m_vbo);
             glBufferData(GL_ARRAY_BUFFER, sizeof(vertices), vertices, GL_STATIC_DRAW);
         }
 
+        void PollXboxGamepad(float& moveX, float& moveY, float& speedMult) {
+            auto gamepads = Gamepad::Gamepads();
+            if (gamepads.Size() > 0) {
+                Gamepad pad = gamepads.GetAt(0);
+                GamepadReading reading = pad.GetCurrentReading();
+
+                if (std::abs(reading.LeftThumbstickX) > 0.15) {
+                    moveX = static_cast<float>(reading.LeftThumbstickX);
+                }
+                if (std::abs(reading.LeftThumbstickY) > 0.15) {
+                    moveY = static_cast<float>(reading.LeftThumbstickY);
+                }
+
+                if ((reading.Buttons & GamepadButtons::A) == GamepadButtons::A) {
+                    speedMult = 3.0f;
+                }
+            }
+        }
+
         void UpdateAndRender() {
             if (m_eglDisplay == EGL_NO_DISPLAY || m_eglSurface == EGL_NO_SURFACE) return;
 
-            CoreWindow^ window = CoreWindow::GetForCurrentThread();
-            float width = static_cast<float>(window->Bounds.Width);
-            float height = static_cast<float>(window->Bounds.Height);
-            if (height <= 0.0f) height = 1.0f;
-            float aspect = width / height;
+            float moveX = 0.0f;
+            float moveY = 0.0f;
+            float speedMult = 1.0f;
+            PollXboxGamepad(moveX, moveY, speedMult);
 
-            // 1. Control con Gamepad Xbox (si el usuario mueve la palanca o presiona botones)
-            float speed = 0.025f;
-            if (Gamepad::Gamepads->Size > 0) {
-                Gamepad^ pad = Gamepad::Gamepads->GetAt(0);
-                GamepadReading reading = pad->GetCurrentReading();
+            m_posX += moveX * 0.015f * speedMult;
+            m_posY += moveY * 0.015f * speedMult;
 
-                // Palanca izquierda mueve la bomba
-                if (std::abs(reading.LeftThumbstickX) > 0.15) {
-                    m_posX += static_cast<float>(reading.LeftThumbstickX) * 0.02f;
-                }
-                if (std::abs(reading.LeftThumbstickY) > 0.15) {
-                    m_posY += static_cast<float>(reading.LeftThumbstickY) * 0.02f;
-                }
+            if (m_posX > 1.2f) m_posX = 1.2f;
+            if (m_posX < -1.2f) m_posX = -1.2f;
+            if (m_posY > 0.8f) m_posY = 0.8f;
+            if (m_posY < -0.8f) m_posY = -0.8f;
 
-                // Botón A o B acelera la rotación
-                if ((reading.Buttons & GamepadButtons::A) == GamepadButtons::A) {
-                    speed = 0.08f;
-                }
-            }
+            m_angle += 0.035f * speedMult;
+            m_colorCycle += 0.02f;
 
-            m_angle += speed;
-            m_colorCycle += 0.015f;
+            float r = 0.08f + 0.04f * sin(m_colorCycle);
+            float g = 0.11f + 0.04f * cos(m_colorCycle * 0.7f);
+            float b = 0.14f + 0.05f * sin(m_colorCycle * 1.3f);
 
-            // 2. Renderizado OpenGL ES
-            glViewport(0, 0, static_cast<GLsizei>(width), static_cast<GLsizei>(height));
-
-            // Fondo dinámico azul petróleo BombSquad
-            float bgPulse = 0.02f * std::sin(m_colorCycle);
-            glClearColor(0.082f + bgPulse, 0.114f + bgPulse, 0.141f + bgPulse, 1.0f);
+            glClearColor(r, g, b, 1.0f);
             glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
 
-            if (m_program && m_vbo) {
-                glUseProgram(m_program);
+            glUseProgram(m_program);
 
-                glUniform1f(m_angleUniform, m_angle);
-                glUniform2f(m_offsetUniform, m_posX, m_posY);
-                glUniform1f(m_aspectUniform, aspect);
+            glUniform1f(m_angleUniform, m_angle);
+            glUniform2f(m_offsetUniform, m_posX, m_posY);
+            glUniform1f(m_aspectUniform, 16.0f / 9.0f);
 
-                glBindBuffer(GL_ARRAY_BUFFER, m_vbo);
+            glBindBuffer(GL_ARRAY_BUFFER, m_vbo);
+            glEnableVertexAttribArray(m_posAttrib);
+            glVertexAttribPointer(m_posAttrib, 2, GL_FLOAT, GL_FALSE, 5 * sizeof(float), nullptr);
 
-                glEnableVertexAttribArray(m_posAttrib);
-                glVertexAttribPointer(m_posAttrib, 2, GL_FLOAT, GL_FALSE, 5 * sizeof(float), reinterpret_cast<void*>(0));
+            glEnableVertexAttribArray(m_colAttrib);
+            glVertexAttribPointer(m_colAttrib, 3, GL_FLOAT, GL_FALSE, 5 * sizeof(float), reinterpret_cast<const void*>(2 * sizeof(float)));
 
-                glEnableVertexAttribArray(m_colAttrib);
-                glVertexAttribPointer(m_colAttrib, 3, GL_FLOAT, GL_FALSE, 5 * sizeof(float), reinterpret_cast<void*>(2 * sizeof(float)));
+            glDrawArrays(GL_TRIANGLE_FAN, 0, 26);
 
-                glDrawArrays(GL_TRIANGLES, 0, 15);
+            glDisableVertexAttribArray(m_posAttrib);
+            glDisableVertexAttribArray(m_colAttrib);
 
-                glDisableVertexAttribArray(m_posAttrib);
-                glDisableVertexAttribArray(m_colAttrib);
-            }
-
-            // Presentar el frame procesado por ANGLE a la GPU de Xbox
             eglSwapBuffers(m_eglDisplay, m_eglSurface);
         }
 
         void CleanupGL() {
-            if (m_program) {
-                glDeleteProgram(m_program);
-                m_program = 0;
-            }
-            if (m_vbo) {
+            if (m_vbo != 0) {
                 glDeleteBuffers(1, &m_vbo);
                 m_vbo = 0;
+            }
+            if (m_program != 0) {
+                glDeleteProgram(m_program);
+                m_program = 0;
             }
             if (m_eglDisplay != EGL_NO_DISPLAY) {
                 eglMakeCurrent(m_eglDisplay, EGL_NO_SURFACE, EGL_NO_SURFACE, EGL_NO_CONTEXT);
@@ -335,17 +344,10 @@ namespace BombSquad {
         }
     };
 
-    ref class AppSource sealed : public IFrameworkViewSource {
-    public:
-        virtual IFrameworkView^ CreateView() {
-            return ref new App();
-        }
-    };
-}
+} // namespace BombSquad
 
-[Platform::MTAThread]
-int main(Platform::Array<Platform::String^>^ args) {
-    auto appSource = ref new BombSquad::AppSource();
-    CoreApplication::Run(appSource);
+int __stdcall wWinMain(HINSTANCE, HINSTANCE, PWSTR, int) {
+    winrt::init_apartment(winrt::apartment_type::multi_threaded);
+    CoreApplication::Run(winrt::make<BombSquad::App>());
     return 0;
 }

@@ -126,7 +126,7 @@ jobs:
           & msbuild src\xbox\BallisticaKitXbox.vcxproj /p:Configuration=Release /p:Platform=x64 /p:OutDir="$((Get-Location).Path)\staging\" /p:AppxPackage=false /v:m
           if ($LASTEXITCODE -ne 0) {
             Write-Warning "MSBuild fallo en BallisticaKitXbox.vcxproj (Exit code $LASTEXITCODE), usando cl.exe directo..."
-            & cl.exe /nologo /ZW /EHsc /MD /DWINAPI_FAMILY=WINAPI_FAMILY_APP /D_UNICODE /DUNICODE /DGL_GLEXT_PROTOTYPES /I packages\ANGLE.WindowsStore.2.1.13\Include src\main.cpp /link /APPCONTAINER /SUBSYSTEM:WINDOWS /LIBPATH:packages\ANGLE.WindowsStore.2.1.13\bin\UAP\x64 libEGL.lib libGLESv2.lib WindowsApp.lib d3d11.lib dxgi.lib /out:staging\BombSquad.exe
+            & cl.exe /nologo /std:c++20 /EHsc /MD /DWINAPI_FAMILY=WINAPI_FAMILY_APP /D_UNICODE /DUNICODE /DGL_GLEXT_PROTOTYPES /I packages\ANGLE.WindowsStore.2.1.13\Include src\main.cpp /link /APPCONTAINER /SUBSYSTEM:WINDOWS /LIBPATH:packages\ANGLE.WindowsStore.2.1.13\bin\UAP\x64 libEGL.lib libGLESv2.lib WindowsApp.lib d3d11.lib dxgi.lib /out:staging\BombSquad.exe
             if ($LASTEXITCODE -ne 0) {
               throw "Error durante compilacion con cl.exe"
             }

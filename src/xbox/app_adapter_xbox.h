@@ -1,10 +1,10 @@
 #pragma once
 
 #include <windows.h>
-#include <windows.applicationmodel.core.h>
-#include <windows.applicationmodel.activation.h>
-#include <windows.ui.core.h>
-#include <windows.gaming.input.h>
+#include <winrt/Windows.UI.Core.h>
+#include <winrt/Windows.Foundation.h>
+#include <winrt/Windows.Foundation.Collections.h>
+#include <winrt/Windows.Gaming.Input.h>
 
 #define GL_GLEXT_PROTOTYPES 1
 #include <EGL/egl.h>
@@ -21,7 +21,7 @@ public:
     AppAdapterXbox();
     virtual ~AppAdapterXbox();
 
-    void InitANGLE(Windows::UI::Core::CoreWindow^ window);
+    void InitANGLE(winrt::Windows::UI::Core::CoreWindow const& window);
     void SwapBuffers();
     void PollXboxGamepads();
 
@@ -31,6 +31,8 @@ public:
     auto GetGraphicsClientContext() -> base::GraphicsClientContext* override;
 
     bool IsInitialized() const { return m_eglSurface != EGL_NO_SURFACE; }
+    float GetWidth() const { return m_width; }
+    float GetHeight() const { return m_height; }
 
 private:
     EGLDisplay m_eglDisplay;
@@ -41,5 +43,7 @@ private:
     float m_width;
     float m_height;
 };
+
+extern AppAdapterXbox* g_app_adapter_xbox;
 
 } // namespace ballistica::xbox
