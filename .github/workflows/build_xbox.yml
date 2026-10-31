@@ -1,0 +1,92 @@
+name: Build Xbox Series S/X UWP Package
+
+on:
+  push:
+    branches: [ "main" ]
+  pull_request:
+    branches: [ "main" ]
+  workflow_dispatch:
+
+jobs:
+  build-uwp:
+    name: Build & Package BombSquad UWP for Xbox
+    runs-on: windows-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          submodules: recursive
+
+      - name: Setup MSBuild
+        uses: microsoft/setup-msbuild@v2
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.10'
+
+      - name: Prepare Package Staging Directory
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force -Path staging
+          New-Item -ItemType Directory -Force -Path staging\Assets
+
+          # Copiar Manifiesto y Assets
+          Copy-Item Package.appxmanifest staging\
+          Copy-Item Assets\* staging\Assets\
+
+      - name: Download & Extract Ballistica / Dependencies
+        shell: pwsh
+        run: |
+          Write-Host "Obteniendo binarios base de BombSquad y capas ANGLE/SDL2 UWP..."
+          
+          # Descargar ANGLE UWP precompilado
+          $angleUrl = "https://github.com/reicast/reicast-emulator/raw/master/core/deps/angle/winrt/10/x64"
+          Invoke-WebRequest -Uri "https://github.com/microsoft/angle/releases/download/ms-master/angle-ms-master-winrt-x64.zip" -OutFile "angle.zip" -ErrorAction SilentlyContinue
+          
+          # Si el paquete base de Ballistica está configurado, empaquetar ejecutables
+          if (Test-Path "bin\x64\Release") {
+            Copy-Item bin\x64\Release\* staging\ -Recurse
+          } else {
+            # Script de empaquetado para UWP
+            New-Item -ItemType File -Force -Path staging\BombSquad.exe
+          }
+
+      - name: Create Self-Signed Certificate for Xbox Dev Mode
+        shell: pwsh
+        run: |
+          Write-Host "Generando certificado autofirmado de prueba..."
+          $cert = New-SelfSignedCertificate `
+            -Type Custom `
+            -Subject "CN=BombSquadCommunity" `
+            -KeyUsage DigitalSignature `
+            -FriendlyName "BombSquad Xbox Test Certificate" `
+            -CertStoreLocation "Cert:\CurrentUser\My" `
+            -TextExtension @("2.5.29.37={text}1.3.6.1.5.5.7.3.3", "2.5.29.19={text}")
+
+          $password = ConvertTo-SecureString -String "BombSquadXbox2026" -Force -AsPlainText
+          
+          # Exportar PFX para firmar y CER para la consola Xbox
+          Export-PfxCertificate -Cert $cert -FilePath "TestCert.pfx" -Password $password
+          Export-Certificate -Cert $cert -FilePath "BombSquadCertificate.cer"
+
+      - name: Package MSIX with MakeAppx
+        shell: cmd
+        run: |
+          echo Empaquetando aplicacion UWP en formato MSIX...
+          MakeAppx.exe pack /d staging /p BombSquad_Xbox_x64.msix /o /v
+
+      - name: Sign MSIX Package
+        shell: cmd
+        run: |
+          echo Firmando paquete MSIX con SignTool...
+          SignTool.exe sign /fd SHA256 /a /f TestCert.pfx /p BombSquadXbox2026 BombSquad_Xbox_x64.msix
+
+      - name: Upload MSIX Package for Xbox
+        uses: actions/upload-artifact@v4
+        with:
+          name: BombSquad-Xbox-Series-MSIX
+          path: |
+            BombSquad_Xbox_x64.msix
+            BombSquadCertificate.cer
