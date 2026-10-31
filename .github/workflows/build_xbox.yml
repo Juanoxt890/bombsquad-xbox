@@ -32,8 +32,8 @@ jobs:
           New-Item -ItemType Directory -Force -Path staging
           New-Item -ItemType Directory -Force -Path staging\Assets
 
-          # Copiar Manifiesto y Assets
-          Copy-Item Package.appxmanifest staging\
+          # Copiar Manifiesto (MakeAppx requiere que se llame estrictamente AppxManifest.xml)
+          Copy-Item AppxManifest.xml staging\AppxManifest.xml
           Copy-Item Assets\* staging\Assets\
 
       - name: Download & Extract ANGLE UWP Dependencies
@@ -93,9 +93,15 @@ jobs:
 
           # 1. Empaquetar
           & $makeappx pack /d staging /p BombSquad_Xbox_x64.msix /o /v
+          if ($LASTEXITCODE -ne 0) {
+            throw "Error durante MakeAppx (Exit code $LASTEXITCODE)"
+          }
 
           # 2. Firmar con el certificado de prueba
           & $signtool sign /fd SHA256 /a /f TestCert.pfx /p BombSquadXbox2026 BombSquad_Xbox_x64.msix
+          if ($LASTEXITCODE -ne 0) {
+            throw "Error durante SignTool (Exit code $LASTEXITCODE)"
+          }
           Write-Host "Paquete firmado exitosamente."
 
       - name: Upload MSIX Package for Xbox
