@@ -180,7 +180,7 @@ namespace BombSquad {
             PropertySet surfaceProps;
             surfaceProps.Insert(winrt::hstring(EGLNativeWindowTypeProperty), window);
 
-            m_eglSurface = eglCreateWindowSurface(m_eglDisplay, m_eglConfig, static_cast<IInspectable*>(winrt::get_abi(surfaceProps)), nullptr);
+            m_eglSurface = eglCreateWindowSurface(m_eglDisplay, m_eglConfig, reinterpret_cast<EGLNativeWindowType>(winrt::get_abi(surfaceProps)), nullptr);
             if (m_eglSurface == EGL_NO_SURFACE) return;
 
             eglMakeCurrent(m_eglDisplay, m_eglSurface, m_eglSurface, m_eglContext);
