@@ -33,7 +33,7 @@
   <Applications>
     <Application Id="App"
       Executable="BombSquad.exe"
-      EntryPoint="Windows.FullTrustApplication">
+      EntryPoint="BombSquad.App">
       <uap:VisualElements
         DisplayName="BombSquad"
         Description="BombSquad Party Game for Xbox Series S/X"
@@ -59,6 +59,5 @@
     <Capability Name="internetClientServer" />
     <Capability Name="privateNetworkClientServer" />
     <rescap:Capability Name="codeGeneration" />
-    <rescap:Capability Name="runFullTrust" />
   </Capabilities>
 </Package>
