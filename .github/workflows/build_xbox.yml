@@ -82,7 +82,7 @@ jobs:
         shell: cmd
         run: |
           echo Compilando ejecutable nativo UWP C++/CX con CoreApplication para Xbox...
-          cl.exe /nologo /ZW /EHsc /MD /DWINAPI_FAMILY=WINAPI_FAMILY_APP /D_UNICODE /DUNICODE src\main.cpp /link /APPCONTAINER /SUBSYSTEM:WINDOWS WindowsApp.lib d3d11.lib dxgi.lib /out:staging\BombSquad.exe
+          cl.exe /nologo /ZW /EHsc /MD /DWINAPI_FAMILY=WINAPI_FAMILY_APP /D_UNICODE /DUNICODE /I packages\ANGLE.WindowsStore.2.1.13\Include src\main.cpp /link /APPCONTAINER /SUBSYSTEM:WINDOWS /LIBPATH:packages\ANGLE.WindowsStore.2.1.13\bin\UAP\x64 libEGL.lib libGLESv2.lib WindowsApp.lib d3d11.lib dxgi.lib /out:staging\BombSquad.exe
           if %ERRORLEVEL% neq 0 exit /b %ERRORLEVEL%
 
       - name: Create Self-Signed Certificate for Xbox Dev Mode
