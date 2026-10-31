@@ -86,13 +86,13 @@ jobs:
           Remove-Item -Recurse -Force "staging\python_embed"
           Remove-Item -Force "python-embed.zip"
 
-          Write-Host "Instalando OpenAL Soft para Windows..."
-          nuget install openal-soft -Version 1.23.1 -OutputDirectory packages
-          $oal = Get-ChildItem -Path packages -Filter "soft_oal.dll" -Recurse | Where-Object { $_.FullName -like "*x64*" } | Select-Object -First 1
-          if ($oal) {
-            Copy-Item $oal.FullName -Destination "staging\OpenAL32.dll" -Force
-            Write-Host "Copiado OpenAL Soft como staging\OpenAL32.dll"
-          }
+          Write-Host "Descargando OpenAL Soft para Windows..."
+          Invoke-WebRequest -Uri "https://openal-soft.org/openal-binaries/openal-soft-1.23.1-bin.zip" -OutFile "openal.zip"
+          Expand-Archive -Path "openal.zip" -DestinationPath "openal_extracted" -Force
+          Copy-Item "openal_extracted\openal-soft-1.23.1-bin\bin\Win64\soft_oal.dll" -Destination "staging\OpenAL32.dll" -Force
+          Remove-Item -Recurse -Force "openal_extracted"
+          Remove-Item -Force "openal.zip"
+          Write-Host "Copiado OpenAL Soft x64 a staging\OpenAL32.dll"
 
       - name: Bundle Microsoft Visual C++ UWP Runtime Dependencies
         shell: pwsh
