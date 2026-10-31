@@ -27,13 +27,14 @@ jobs:
       - name: Setup Python
         uses: actions/setup-python@v5
         with:
-          python-version: '3.10'
+          python-version: '3.11'
 
       - name: Prepare Package Staging Directory
         shell: pwsh
         run: |
           New-Item -ItemType Directory -Force -Path staging
           New-Item -ItemType Directory -Force -Path staging\Assets
+          New-Item -ItemType Directory -Force -Path staging\ba_data
 
           # Copiar Manifiesto (MakeAppx requiere que se llame estrictamente AppxManifest.xml)
           Copy-Item AppxManifest.xml staging\AppxManifest.xml
@@ -52,6 +53,47 @@ jobs:
             Write-Host "Copiado $($dll.Name) a staging"
           }
 
+      - name: Setup Ballistica Prerequisites & Code Generation
+        shell: pwsh
+        run: |
+          Write-Host "Configurando Ballistica y descargando prerequisitos de efrocache..."
+          cd submodules\ballistica
+          python -m venv .venv
+          .\.venv\Scripts\python -m pip install typing_extensions urllib3
+          $env:PYTHONPATH = "tools"
+          .\.venv\Scripts\python -m efrotools.genwrapper pcommand batools.pcommandmain tools/pcommand
+          .\.venv\Scripts\python tools/pcommand win_ci_install_prereqs
+
+          # Descargar Release library de Plus
+          .\.venv\Scripts\python -c "from efrotools.efrocache import get_target; from efro.terminal import Clr; get_target('build/prefab/lib/windows/Release_x64/BallisticaKitGenericPlus.lib', False, Clr)"
+
+          # Copiar scripts de Python de Ballistica (ba_data/python) a staging
+          New-Item -ItemType Directory -Force -Path ..\..\staging\ba_data
+          Copy-Item -Recurse -Force src\assets\ba_data\python ..\..\staging\ba_data\python
+          cd ..\..
+
+      - name: Bundle Python 3.13 Runtime & OpenAL Soft DLLs
+        shell: pwsh
+        run: |
+          Write-Host "Descargando Python 3.13 embeddable runtime..."
+          Invoke-WebRequest -Uri "https://www.python.org/ftp/python/3.13.0/python-3.13.0-embed-amd64.zip" -OutFile "python-embed.zip"
+          Expand-Archive -Path "python-embed.zip" -DestinationPath "staging\python_embed" -Force
+          Get-ChildItem -Path "staging\python_embed" -Filter "*.dll" | ForEach-Object { Copy-Item $_.FullName -Destination "staging\" -Force }
+          Get-ChildItem -Path "staging\python_embed" -Filter "*.pyd" | ForEach-Object { Copy-Item $_.FullName -Destination "staging\" -Force }
+          if (Test-Path "staging\python_embed\python313.zip") {
+            Copy-Item "staging\python_embed\python313.zip" -Destination "staging\" -Force
+          }
+          Remove-Item -Recurse -Force "staging\python_embed"
+          Remove-Item -Force "python-embed.zip"
+
+          Write-Host "Instalando OpenAL Soft para Windows..."
+          nuget install openal-soft -Version 1.23.1 -OutputDirectory packages
+          $oal = Get-ChildItem -Path packages -Filter "soft_oal.dll" -Recurse | Where-Object { $_.FullName -like "*x64*" } | Select-Object -First 1
+          if ($oal) {
+            Copy-Item $oal.FullName -Destination "staging\OpenAL32.dll" -Force
+            Write-Host "Copiado OpenAL Soft como staging\OpenAL32.dll"
+          }
+
       - name: Bundle Microsoft Visual C++ UWP Runtime Dependencies
         shell: pwsh
         run: |
@@ -63,7 +105,6 @@ jobs:
           if ($vclibs) {
             Write-Host "Encontrado VCLibs en: $($vclibs.FullName)"
             Copy-Item $vclibs.FullName -Destination "dependencies\Microsoft.VCLibs.x64.14.00.appx" -Force
-            # Descomprimir las DLLs directamente dentro de staging para que sea 100% autocontenido
             Expand-Archive -Path $vclibs.FullName -DestinationPath "vclibs_extracted" -Force
             Get-ChildItem -Path "vclibs_extracted" -Filter "*.dll" | ForEach-Object {
               Copy-Item $_.FullName -Destination "staging\" -Force
@@ -78,12 +119,18 @@ jobs:
             Write-Host "Incrustado $($dll.Name) desde VC Redist"
           }
 
-      - name: Compile Native C++/CX UWP Executable for Xbox
+      - name: Build BallisticaKit UWP Executable for Xbox
         shell: cmd
         run: |
-          echo Compilando ejecutable nativo UWP C++/CX con CoreApplication para Xbox...
-          cl.exe /nologo /ZW /EHsc /MD /DWINAPI_FAMILY=WINAPI_FAMILY_APP /D_UNICODE /DUNICODE /DGL_GLEXT_PROTOTYPES /I packages\ANGLE.WindowsStore.2.1.13\Include src\main.cpp /link /APPCONTAINER /SUBSYSTEM:WINDOWS /LIBPATH:packages\ANGLE.WindowsStore.2.1.13\bin\UAP\x64 libEGL.lib libGLESv2.lib WindowsApp.lib d3d11.lib dxgi.lib /out:staging\BombSquad.exe
-          if %ERRORLEVEL% neq 0 exit /b %ERRORLEVEL%
+          echo Compilando BallisticaKit UWP para Xbox con MSBuild...
+          msbuild src\xbox\BallisticaKitXbox.vcxproj /p:Configuration=Release /p:Platform=x64 /p:OutDir=%CD%\staging\ /p:AppxPackage=false /v:m
+          if %ERRORLEVEL% neq 0 (
+            echo Fallo MSBuild en BallisticaKitXbox.vcxproj, compilando con cl.exe directo...
+            cl.exe /nologo /ZW /EHsc /MD /DWINAPI_FAMILY=WINAPI_FAMILY_APP /D_UNICODE /DUNICODE /DGL_GLEXT_PROTOTYPES /I packages\ANGLE.WindowsStore.2.1.13\Include src\main.cpp /link /APPCONTAINER /SUBSYSTEM:WINDOWS /LIBPATH:packages\ANGLE.WindowsStore.2.1.13\bin\UAP\x64 libEGL.lib libGLESv2.lib WindowsApp.lib d3d11.lib dxgi.lib /out:staging\BombSquad.exe
+            if %ERRORLEVEL% neq 0 exit /b %ERRORLEVEL%
+          ) else (
+            if exist staging\BallisticaKitXbox.exe copy /Y staging\BallisticaKitXbox.exe staging\BombSquad.exe
+          )
 
       - name: Create Self-Signed Certificate for Xbox Dev Mode
         shell: pwsh
