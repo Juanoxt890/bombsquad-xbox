@@ -1,0 +1,4 @@
+[submodule "submodules/ballistica"]
+	path = submodules/ballistica
+	url = https://github.com/efroemling/ballistica.git
+	branch = main
