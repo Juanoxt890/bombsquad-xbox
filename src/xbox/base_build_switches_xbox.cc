@@ -17,8 +17,22 @@ void SysGLInit(RendererGL* renderer) {
   }
 }
 
+class AppPlatformXbox : public AppPlatform {
+ public:
+  AppPlatformXbox() = default;
+
+  void SetupInterruptHandling() override {
+    // Xbox UWP applications do not run inside a Win32 console and have no Ctrl+C/SIGINT signals.
+    // Application lifecycle events (suspend, resume, close) are handled via CoreApplication.
+  }
+
+  auto SupportsOpenDirExternally() -> bool override { return false; }
+  void OpenDirExternally(const std::string& path) override {}
+  void OpenFileExternally(const std::string& path) override {}
+};
+
 auto BaseBuildSwitches::CreatePlatform() -> AppPlatform* {
-  auto platform = new AppPlatform();
+  auto platform = new AppPlatformXbox();
   platform->PostInit();
   return platform;
 }
