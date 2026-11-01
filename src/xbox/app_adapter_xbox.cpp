@@ -122,4 +122,20 @@ auto AppAdapterXbox::GetGraphicsClientContext() -> base::GraphicsClientContext* 
     return nullptr;
 }
 
+void AppAdapterXbox::DoPushMainThreadRunnable(Runnable* runnable) {
+    if (!runnable) return;
+    try {
+        auto window = winrt::Windows::UI::Core::CoreWindow::GetForCurrentThread();
+        if (window && window.Dispatcher()) {
+            window.Dispatcher().RunAsync(winrt::Windows::UI::Core::CoreDispatcherPriority::Normal, [runnable]() {
+                runnable->RunAndLogErrors();
+                delete runnable;
+            });
+            return;
+        }
+    } catch (...) {}
+    runnable->RunAndLogErrors();
+    delete runnable;
+}
+
 } // namespace ballistica::xbox

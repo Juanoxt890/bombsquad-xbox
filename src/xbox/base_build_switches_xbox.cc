@@ -7,7 +7,15 @@
 #include "ballistica/core/core.h"
 #include "app_adapter_xbox.h"
 
+#include "ballistica/base/graphics/gl/renderer_gl.h"
+
 namespace ballistica::base {
+
+void SysGLInit(RendererGL* renderer) {
+  if (renderer) {
+    renderer->CheckGLVersion();
+  }
+}
 
 auto BaseBuildSwitches::CreatePlatform() -> AppPlatform* {
   auto platform = new AppPlatform();

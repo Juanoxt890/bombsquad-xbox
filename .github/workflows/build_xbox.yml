@@ -161,6 +161,13 @@ jobs:
               $rspLines += "libogg.lib"
               $rspLines += "libvorbis.lib"
               $rspLines += "libvorbisfile.lib"
+              $rspLines += "ws2_32.lib"
+              $genericPlusLib = "$((Get-Location).Path)\submodules\ballistica\build\prefab\lib\windows\Release_x64\BallisticaKitGenericPlus.lib"
+              if (Test-Path $genericPlusLib) {
+                $rspLines += "`"$genericPlusLib`""
+              } else {
+                Write-Warning "No se encontro BallisticaKitGenericPlus.lib en $genericPlusLib"
+              }
               $rspLines += "/OUT:`"staging\BallisticaKitXbox.exe`""
               foreach ($obj in $objFiles) {
                 $rspLines += "`"$($obj.FullName)`""

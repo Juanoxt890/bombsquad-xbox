@@ -198,7 +198,7 @@
       <LinkTimeCodeGeneration>UseFastLinkTimeCodeGeneration</LinkTimeCodeGeneration>
       <IgnoreSpecificDefaultLibraries>SDL2main.lib;%(IgnoreSpecificDefaultLibraries)</IgnoreSpecificDefaultLibraries>
       <AdditionalLibraryDirectories>../../submodules/ballistica/src/external/windows/lib/$(Platform);$(ProjectDir)../../packages/ANGLE.WindowsStore.2.1.13/bin/UAP/x64</AdditionalLibraryDirectories>
-      <AdditionalDependencies>WindowsApp.lib;d3d11.lib;dxgi.lib;libEGL.lib;libGLESv2.lib;OpenAL32.lib;python313.lib;libogg.lib;libvorbis.lib;libvorbisfile.lib;%(AdditionalDependencies)</AdditionalDependencies>
+      <AdditionalDependencies>WindowsApp.lib;d3d11.lib;dxgi.lib;libEGL.lib;libGLESv2.lib;OpenAL32.lib;python313.lib;libogg.lib;libvorbis.lib;libvorbisfile.lib;ws2_32.lib;%(AdditionalDependencies)</AdditionalDependencies>
     </Link>
   </ItemDefinitionGroup>
   <ItemGroup>
@@ -302,7 +302,6 @@
     <ClInclude Include="..\..\submodules\ballistica\src\ballistica\base\graphics\gl\framebuffer_object_gl.h" />
     <ClCompile Include="..\..\submodules\ballistica\src\ballistica\base\graphics\gl\gl_sys.cc" />
     <ClInclude Include="..\..\submodules\ballistica\src\ballistica\base\graphics\gl\gl_sys.h" />
-    <ClCompile Include="..\..\submodules\ballistica\src\ballistica\base\graphics\gl\gl_sys_windows.cc" />
     <ClInclude Include="..\..\submodules\ballistica\src\ballistica\base\graphics\gl\gl_sys_windows.h" />
     <ClInclude Include="..\..\submodules\ballistica\src\ballistica\base\graphics\gl\mesh\mesh_asset_data_gl.h" />
     <ClInclude Include="..\..\submodules\ballistica\src\ballistica\base\graphics\gl\mesh\mesh_data_dual_texture_full_gl.h" />

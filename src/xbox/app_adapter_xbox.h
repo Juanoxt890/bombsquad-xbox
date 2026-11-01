@@ -46,6 +46,7 @@ public:
     auto ManagesMainThreadEventLoop() const -> bool override { return false; }
     void OnScreenSizeChange() override;
     auto GetGraphicsClientContext() -> base::GraphicsClientContext* override;
+    void DoPushMainThreadRunnable(Runnable* runnable) override;
 
     bool IsInitialized() const { return m_eglSurface != EGL_NO_SURFACE; }
     float GetWidth() const { return m_width; }
