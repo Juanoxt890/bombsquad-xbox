@@ -39,6 +39,8 @@ public:
     virtual ~AppAdapterXbox();
 
     void InitANGLE(winrt::Windows::UI::Core::CoreWindow const& window);
+    void AdoptEGL(EGLDisplay display, EGLContext context, EGLSurface surface, EGLConfig config, float width, float height);
+    static void SetSharedEGL(EGLDisplay display, EGLContext context, EGLSurface surface, EGLConfig config, float width, float height);
     void SwapBuffers();
     void PollXboxGamepads();
     void DoFrame();
@@ -62,6 +64,7 @@ private:
 
     float m_width;
     float m_height;
+    bool  m_ownsEgl{true};
 
     winrt::Windows::UI::Core::CoreDispatcher m_dispatcher{nullptr};
 };

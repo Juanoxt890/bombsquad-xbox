@@ -12,14 +12,49 @@ namespace ballistica::xbox {
 
 AppAdapterXbox* g_app_adapter_xbox = nullptr;
 
+static EGLDisplay s_sharedEglDisplay = EGL_NO_DISPLAY;
+static EGLContext s_sharedEglContext = EGL_NO_CONTEXT;
+static EGLSurface s_sharedEglSurface = EGL_NO_SURFACE;
+static EGLConfig  s_sharedEglConfig  = nullptr;
+static float      s_sharedWidth      = 1920.0f;
+static float      s_sharedHeight     = 1080.0f;
+
+void AppAdapterXbox::SetSharedEGL(EGLDisplay display, EGLContext context, EGLSurface surface, EGLConfig config, float width, float height) {
+    s_sharedEglDisplay = display;
+    s_sharedEglContext = context;
+    s_sharedEglSurface = surface;
+    s_sharedEglConfig = config;
+    s_sharedWidth = width;
+    s_sharedHeight = height;
+    if (g_app_adapter_xbox) {
+        g_app_adapter_xbox->AdoptEGL(display, context, surface, config, width, height);
+    }
+}
+
+void AppAdapterXbox::AdoptEGL(EGLDisplay display, EGLContext context, EGLSurface surface, EGLConfig config, float width, float height) {
+    m_eglDisplay = display;
+    m_eglContext = context;
+    m_eglSurface = surface;
+    m_eglConfig = config;
+    m_width = width;
+    m_height = height;
+    m_ownsEgl = false;
+    eglMakeCurrent(m_eglDisplay, m_eglSurface, m_eglSurface, m_eglContext);
+}
+
 AppAdapterXbox::AppAdapterXbox()
     : m_eglDisplay(EGL_NO_DISPLAY),
       m_eglContext(EGL_NO_CONTEXT),
       m_eglSurface(EGL_NO_SURFACE),
       m_eglConfig(nullptr),
       m_width(1920.0f),
-      m_height(1080.0f) {
+      m_height(1080.0f),
+      m_ownsEgl(true) {
     g_app_adapter_xbox = this;
+
+    if (s_sharedEglSurface != EGL_NO_SURFACE) {
+        AdoptEGL(s_sharedEglDisplay, s_sharedEglContext, s_sharedEglSurface, s_sharedEglConfig, s_sharedWidth, s_sharedHeight);
+    }
 
     try {
         auto window = winrt::Windows::UI::Core::CoreWindow::GetForCurrentThread();
@@ -30,7 +65,7 @@ AppAdapterXbox::AppAdapterXbox()
 }
 
 AppAdapterXbox::~AppAdapterXbox() {
-    if (m_eglDisplay != EGL_NO_DISPLAY) {
+    if (m_ownsEgl && m_eglDisplay != EGL_NO_DISPLAY) {
         eglMakeCurrent(m_eglDisplay, EGL_NO_SURFACE, EGL_NO_SURFACE, EGL_NO_CONTEXT);
         if (m_eglSurface != EGL_NO_SURFACE) {
             eglDestroySurface(m_eglDisplay, m_eglSurface);

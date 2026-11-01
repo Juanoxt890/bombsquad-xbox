@@ -77,9 +77,20 @@ jobs:
           Copy-Item build\assets\windows\x64\ogg.dll ..\..\staging\ -Force
           Write-Host "Copiadas dependencias libvorbisfile.dll, libvorbis.dll y ogg.dll a staging"
 
-          # Copiar scripts de Python de Ballistica (ba_data/python) a staging
+          # Descargar todos los recursos multimedia de Windows/Xbox (Fuentes, Audio, Texturas, Modelos 3D, Datos)
+          Write-Host "Descargando todos los assets multimedia de BombSquad con tools/fetch_xbox_assets.py..."
+          python ..\..\tools\fetch_xbox_assets.py
+
+          # Copiar todos los recursos multimedia descargados a staging\ba_data
           New-Item -ItemType Directory -Force -Path ..\..\staging\ba_data
+          if (Test-Path "build\assets\ba_data") {
+            Copy-Item -Recurse -Force build\assets\ba_data\* ..\..\staging\ba_data\
+            Write-Host "Copiados todos los assets multimedia de build\assets\ba_data a staging\ba_data"
+          }
+
+          # Copiar scripts de Python de Ballistica (src\assets\ba_data\python) a staging
           Copy-Item -Recurse -Force src\assets\ba_data\python ..\..\staging\ba_data\python
+          Write-Host "Copiados scripts de Python a staging\ba_data\python"
           cd ..\..
 
       - name: Bundle Python 3.13 Runtime & OpenAL Soft DLLs

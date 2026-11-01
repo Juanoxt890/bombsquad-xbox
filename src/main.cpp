@@ -48,10 +48,22 @@ using namespace winrt::Windows::Foundation::Collections;
 
 namespace BombSquad {
 
+    enum class AppState {
+        BLACK_SCREEN_LOADING,
+        RUNNING_PREFLIGHT,
+        LAUNCHING_BALLISTICA,
+        GAME_RUNNING,
+        ERROR_HALTED
+    };
+
     struct App : winrt::implements<App, IFrameworkViewSource, IFrameworkView> {
     private:
         bool m_windowClosed{false};
         bool m_windowVisible{true};
+
+        AppState m_appState{AppState::BLACK_SCREEN_LOADING};
+        int m_loadingFrames{0};
+        std::string m_errorMessage{""};
 
         EGLDisplay m_eglDisplay{EGL_NO_DISPLAY};
         EGLContext m_eglContext{EGL_NO_CONTEXT};
@@ -93,48 +105,203 @@ namespace BombSquad {
         }
 
         void Load(winrt::hstring const&) {
-            BootLog("[App] Load called");
-#if defined(BA_XBOX_BUILD)
-            try {
-                BootLog("[App] Starting ballistica::MonolithicMain...");
-                ballistica::core::CoreConfig config;
-                ballistica::MonolithicMain(config);
-                BootLog("[App] ballistica::MonolithicMain completed successfully!");
-                m_ballisticaInited = true;
-            } catch (const std::exception& e) {
-                BootLog("[App] FATAL EXCEPTION in MonolithicMain: %s", e.what());
-                m_ballisticaInited = false;
-            } catch (...) {
-                BootLog("[App] FATAL UNKNOWN EXCEPTION in MonolithicMain");
-                m_ballisticaInited = false;
-            }
-#endif
-            if (!m_ballisticaInited && m_window) {
-                BootLog("[App] Fallback: initializing ANGLE directly");
+            BootLog("[App] Load called - Initializing ANGLE & display shaders");
+            if (m_window) {
                 InitANGLE(m_window);
                 InitGLResources();
             }
+            m_appState = AppState::BLACK_SCREEN_LOADING;
+            m_loadingFrames = 0;
+            BootLog("[App] Display prepared for instant window activation");
+        }
+
+        bool CheckFile(const wchar_t* relPath, const char* desc) {
+            DWORD dwAttrib = GetFileAttributesW(relPath);
+            bool ok = (dwAttrib != INVALID_FILE_ATTRIBUTES && !(dwAttrib & FILE_ATTRIBUTE_DIRECTORY));
+            BootLog("[Preflight] Check %s (%ls): %s", desc, relPath, ok ? "OK" : "MISSING");
+            return ok;
+        }
+
+        bool CheckDir(const wchar_t* relPath, const char* desc) {
+            DWORD dwAttrib = GetFileAttributesW(relPath);
+            bool ok = (dwAttrib != INVALID_FILE_ATTRIBUTES && (dwAttrib & FILE_ATTRIBUTE_DIRECTORY));
+            BootLog("[Preflight] Check %s (%ls): %s", desc, relPath, ok ? "OK" : "MISSING");
+            return ok;
+        }
+
+        bool RunPreflight() {
+            BootLog("==================================================");
+            BootLog("[Preflight] Starting BombSquad Xbox Environment Verification...");
+
+            // 1. Python Runtime
+            bool hasPythonZip = CheckFile(L"python313.zip", "Python 3.13 Standard Library Zip");
+            bool hasPythonDll = CheckFile(L"python313.dll", "Python 3.13 Embedded DLL");
+            bool hasPthFile   = CheckFile(L"python313._pth", "Python Search Path Configuration");
+
+            // 2. Python Game Scripts
+            bool hasPythonDir = CheckDir(L"ba_data\\python", "Ballistica Python Root");
+            bool hasBaBase    = CheckDir(L"ba_data\\python\\babase", "Ballistica babase Package");
+            bool hasBaClassic = CheckDir(L"ba_data\\python\\baclassic", "Ballistica baclassic Package");
+
+            // 3. Game Media Assets
+            bool hasFontsDir  = CheckDir(L"ba_data\\fonts", "Ballistica Fonts Directory");
+            bool hasFontSmall = CheckFile(L"ba_data\\fonts\\fontSmall0.fdata", "Primary Font (fontSmall0.fdata)");
+            bool hasDataDir   = CheckDir(L"ba_data\\data", "Game Data Directory");
+            bool hasLangData  = CheckFile(L"ba_data\\data\\langdata.json", "Language Data (langdata.json)");
+            bool hasAudioDir  = CheckDir(L"ba_data\\audio", "Audio Directory");
+            bool hasTextures  = CheckDir(L"ba_data\\textures", "Textures Directory");
+            bool hasMeshes    = CheckDir(L"ba_data\\meshes", "3D Meshes Directory");
+
+            // 4. Audio Libraries
+            bool hasOpenAL    = CheckFile(L"OpenAL32.dll", "OpenAL Soft DLL");
+            bool hasVorbis    = CheckFile(L"libvorbis.dll", "Vorbis DLL");
+            bool hasVorbisF   = CheckFile(L"libvorbisfile.dll", "VorbisFile DLL");
+            bool hasOgg       = CheckFile(L"ogg.dll", "Ogg DLL");
+
+            // 5. ANGLE / Direct3D 11 Renderer Info
+            const char* glVendor = reinterpret_cast<const char*>(glGetString(GL_VENDOR));
+            const char* glRenderer = reinterpret_cast<const char*>(glGetString(GL_RENDERER));
+            const char* glVersion = reinterpret_cast<const char*>(glGetString(GL_VERSION));
+            BootLog("[Preflight] GL_VENDOR: %s", glVendor ? glVendor : "Unknown");
+            BootLog("[Preflight] GL_RENDERER: %s", glRenderer ? glRenderer : "Unknown");
+            BootLog("[Preflight] GL_VERSION: %s", glVersion ? glVersion : "Unknown");
+
+            bool allOk = hasPythonZip && hasPythonDll && hasPthFile &&
+                         hasPythonDir && hasBaBase && hasBaClassic &&
+                         hasFontsDir && hasFontSmall && hasDataDir && hasLangData &&
+                         hasAudioDir && hasTextures && hasMeshes &&
+                         hasOpenAL && hasVorbis && hasVorbisF && hasOgg;
+
+            if (allOk) {
+                BootLog("[Preflight] SUCCESS: All critical files and media assets verified!");
+                BootLog("==================================================");
+                return true;
+            } else {
+                BootLog("[Preflight] WARNING / FAILURE: Some critical files or assets are missing!");
+                BootLog("==================================================");
+                m_errorMessage = "Missing required game files or assets. Check boot_log.txt.";
+                return false;
+            }
+        }
+
+        void RenderLoadingScreen(bool isError) {
+            if (m_eglDisplay == EGL_NO_DISPLAY || m_eglSurface == EGL_NO_SURFACE) return;
+
+            if (isError) {
+                // Dark crimson background indicates error state
+                glClearColor(0.12f, 0.02f, 0.02f, 1.0f);
+            } else {
+                // Pure black background for loading screen
+                glClearColor(0.0f, 0.0f, 0.0f, 1.0f);
+            }
+            glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
+
+            glUseProgram(m_program);
+
+            m_angle += isError ? 0.015f : 0.05f;
+            glUniform1f(m_angleUniform, m_angle);
+            glUniform2f(m_offsetUniform, 0.0f, 0.0f);
+            glUniform1f(m_aspectUniform, 16.0f / 9.0f);
+
+            glBindBuffer(GL_ARRAY_BUFFER, m_vbo);
+            glEnableVertexAttribArray(m_posAttrib);
+            glVertexAttribPointer(m_posAttrib, 2, GL_FLOAT, GL_FALSE, 5 * sizeof(float), nullptr);
+
+            glEnableVertexAttribArray(m_colAttrib);
+            glVertexAttribPointer(m_colAttrib, 3, GL_FLOAT, GL_FALSE, 5 * sizeof(float), reinterpret_cast<const void*>(2 * sizeof(float)));
+
+            glDrawArrays(GL_TRIANGLE_FAN, 0, 26);
+
+            glDisableVertexAttribArray(m_posAttrib);
+            glDisableVertexAttribArray(m_colAttrib);
+
+            eglSwapBuffers(m_eglDisplay, m_eglSurface);
         }
 
         void Run() {
             CoreWindow window = CoreWindow::GetForCurrentThread();
             window.Activate();
+            BootLog("[App] CoreWindow activated - Black screen now visible on TV");
 
-            // Continuous render & event processing loop for Xbox Series S/X
+            // Render first black loading frame immediately
+            RenderLoadingScreen(false);
+
+            // Main event and render loop
             while (!m_windowClosed) {
                 if (m_windowVisible) {
                     window.Dispatcher().ProcessEvents(CoreProcessEventsOption::ProcessAllIfPresent);
 
+                    switch (m_appState) {
+                        case AppState::BLACK_SCREEN_LOADING: {
+                            RenderLoadingScreen(false);
+                            m_loadingFrames++;
+                            // Show black loading screen for ~15 frames to let HDMI handshake settle
+                            if (m_loadingFrames >= 15) {
+                                m_appState = AppState::RUNNING_PREFLIGHT;
+                            }
+                            break;
+                        }
+
+                        case AppState::RUNNING_PREFLIGHT: {
+                            RenderLoadingScreen(false);
+                            bool passed = RunPreflight();
+                            if (passed) {
+                                m_appState = AppState::LAUNCHING_BALLISTICA;
+                            } else {
+                                BootLog("[App] Preflight failed. Transitioning to safe error state (app stays open).");
+                                m_appState = AppState::ERROR_HALTED;
+                            }
+                            break;
+                        }
+
+                        case AppState::LAUNCHING_BALLISTICA: {
+                            RenderLoadingScreen(false);
 #if defined(BA_XBOX_BUILD)
-                    if (m_ballisticaInited && ballistica::xbox::g_app_adapter_xbox) {
-                        ballistica::xbox::g_app_adapter_xbox->PollXboxGamepads();
-                        ballistica::xbox::g_app_adapter_xbox->DoFrame();
-                    } else {
-                        UpdateAndRender();
-                    }
+                            try {
+                                BootLog("[App] Launching ballistica::MonolithicMain...");
+                                auto bounds = window.Bounds();
+                                ballistica::xbox::AppAdapterXbox::SetSharedEGL(m_eglDisplay, m_eglContext, m_eglSurface, m_eglConfig, bounds.Width, bounds.Height);
+
+                                ballistica::core::CoreConfig config;
+                                ballistica::MonolithicMain(config);
+                                BootLog("[App] ballistica::MonolithicMain finished successfully!");
+                                m_ballisticaInited = true;
+                                m_appState = AppState::GAME_RUNNING;
+                            } catch (const std::exception& e) {
+                                BootLog("[App] FATAL EXCEPTION in MonolithicMain: %s", e.what());
+                                m_errorMessage = e.what();
+                                m_appState = AppState::ERROR_HALTED;
+                            } catch (...) {
+                                BootLog("[App] FATAL UNKNOWN EXCEPTION in MonolithicMain");
+                                m_errorMessage = "Unknown native exception in MonolithicMain";
+                                m_appState = AppState::ERROR_HALTED;
+                            }
 #else
-                    UpdateAndRender();
+                            m_appState = AppState::GAME_RUNNING;
 #endif
+                            break;
+                        }
+
+                        case AppState::GAME_RUNNING: {
+#if defined(BA_XBOX_BUILD)
+                            if (m_ballisticaInited && ballistica::xbox::g_app_adapter_xbox) {
+                                ballistica::xbox::g_app_adapter_xbox->PollXboxGamepads();
+                                ballistica::xbox::g_app_adapter_xbox->DoFrame();
+                            } else {
+                                UpdateAndRender();
+                            }
+#else
+                            UpdateAndRender();
+#endif
+                            break;
+                        }
+
+                        case AppState::ERROR_HALTED: {
+                            // Render error indicator; NEVER exit or close the app!
+                            RenderLoadingScreen(true);
+                            break;
+                        }
+                    }
                 } else {
                     window.Dispatcher().ProcessEvents(CoreProcessEventsOption::ProcessOneAndAllPending);
                 }
