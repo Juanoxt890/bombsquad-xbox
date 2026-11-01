@@ -3,6 +3,7 @@
 #include <cmath>
 #include <winrt/Windows.Storage.h>
 #include <winrt/Windows.Foundation.Collections.h>
+#include "ballistica/shared/foundation/event_loop.h"
 #include "ballistica/core/core.h"
 #include "ballistica/core/platform/support/min_sdl.h"
 #include "ballistica/base/base.h"
