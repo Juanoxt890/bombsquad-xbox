@@ -23,6 +23,8 @@
 #endif
 
 #include "ballistica/shared/ballistica.h"
+#include "ballistica/shared/foundation/exception.h"
+#include "ballistica/shared/math/rect.h"
 
 namespace ballistica::core {
 

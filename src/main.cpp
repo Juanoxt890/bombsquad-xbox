@@ -2,6 +2,7 @@
 #include <winrt/Windows.ApplicationModel.h>
 #include <winrt/Windows.ApplicationModel.Core.h>
 #include <winrt/Windows.ApplicationModel.Activation.h>
+#include <winrt/Windows.Storage.h>
 #include <winrt/Windows.UI.Core.h>
 #include <winrt/Windows.Gaming.Input.h>
 #include <winrt/Windows.Foundation.h>
@@ -371,4 +372,8 @@ int __stdcall wWinMain(HINSTANCE, HINSTANCE, PWSTR, int) {
     } catch (...) {}
     CoreApplication::Run(winrt::make<BombSquad::App>());
     return 0;
+}
+
+int __stdcall WinMain(HINSTANCE hInst, HINSTANCE hPrev, LPSTR, int nCmdShow) {
+    return wWinMain(hInst, hPrev, nullptr, nCmdShow);
 }
