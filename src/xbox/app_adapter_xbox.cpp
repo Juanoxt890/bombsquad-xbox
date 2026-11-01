@@ -4,6 +4,7 @@
 #include <winrt/Windows.Storage.h>
 #include <winrt/Windows.Foundation.Collections.h>
 #include "ballistica/core/core.h"
+#include "ballistica/core/platform/support/min_sdl.h"
 #include "ballistica/base/base.h"
 #include "ballistica/base/logic/logic.h"
 #include "ballistica/base/input/input.h"
