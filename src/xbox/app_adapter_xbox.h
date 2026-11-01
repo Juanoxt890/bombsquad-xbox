@@ -41,9 +41,11 @@ public:
     void InitANGLE(winrt::Windows::UI::Core::CoreWindow const& window);
     void SwapBuffers();
     void PollXboxGamepads();
+    void DoFrame();
 
     // AppAdapter overrides
     auto ManagesMainThreadEventLoop() const -> bool override { return false; }
+    void OnMainThreadStartApp() override;
     void OnScreenSizeChange() override;
     auto GetGraphicsClientContext() -> base::GraphicsClientContext* override;
     void DoPushMainThreadRunnable(Runnable* runnable) override;
@@ -60,6 +62,8 @@ private:
 
     float m_width;
     float m_height;
+
+    winrt::Windows::UI::Core::CoreDispatcher m_dispatcher{nullptr};
 };
 
 extern AppAdapterXbox* g_app_adapter_xbox;

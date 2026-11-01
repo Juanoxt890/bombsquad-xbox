@@ -90,6 +90,11 @@ jobs:
           Remove-Item -Recurse -Force "staging\python_embed"
           Remove-Item -Force "python-embed.zip"
 
+          # Configurar python313._pth para busqueda de modulos en Xbox UWP
+          $pthContent = "python313.zip`r`n.`r`nba_data/python`r`nimport site`r`n"
+          $pthContent | Set-Content -Path "staging\python313._pth" -Encoding ASCII
+          Write-Host "Generado staging\python313._pth"
+
           Write-Host "Descargando OpenAL Soft para Windows..."
           Invoke-WebRequest -Uri "https://openal-soft.org/openal-binaries/openal-soft-1.23.1-bin.zip" -OutFile "openal.zip"
           Expand-Archive -Path "openal.zip" -DestinationPath "openal_extracted" -Force
@@ -154,6 +159,8 @@ jobs:
               $rspLines += "WindowsApp.lib"
               $rspLines += "d3d11.lib"
               $rspLines += "dxgi.lib"
+              $rspLines += "d2d1.lib"
+              $rspLines += "dwrite.lib"
               $rspLines += "libEGL.lib"
               $rspLines += "libGLESv2.lib"
               $rspLines += "OpenAL32.lib"

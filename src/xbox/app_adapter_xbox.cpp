@@ -5,6 +5,7 @@
 #include <winrt/Windows.Foundation.Collections.h>
 #include "ballistica/base/base.h"
 #include "ballistica/base/input/input.h"
+#include "ballistica/base/graphics/graphics_server.h"
 #include "ballistica/base/graphics/support/graphics_client_context.h"
 
 namespace ballistica::xbox {
@@ -19,6 +20,13 @@ AppAdapterXbox::AppAdapterXbox()
       m_width(1920.0f),
       m_height(1080.0f) {
     g_app_adapter_xbox = this;
+
+    try {
+        auto window = winrt::Windows::UI::Core::CoreWindow::GetForCurrentThread();
+        if (window) {
+            m_dispatcher = window.Dispatcher();
+        }
+    } catch (...) {}
 }
 
 AppAdapterXbox::~AppAdapterXbox() {
@@ -38,9 +46,14 @@ AppAdapterXbox::~AppAdapterXbox() {
 }
 
 void AppAdapterXbox::InitANGLE(winrt::Windows::UI::Core::CoreWindow const& window) {
-    auto bounds = window.Bounds();
-    m_width = bounds.Width;
-    m_height = bounds.Height;
+    if (m_eglSurface != EGL_NO_SURFACE) return;
+
+    try {
+        m_dispatcher = window.Dispatcher();
+        auto bounds = window.Bounds();
+        m_width = bounds.Width;
+        m_height = bounds.Height;
+    } catch (...) {}
 
     const EGLint configAttributes[] = {
         EGL_RED_SIZE, 8,
@@ -93,29 +106,52 @@ void AppAdapterXbox::InitANGLE(winrt::Windows::UI::Core::CoreWindow const& windo
     eglMakeCurrent(m_eglDisplay, m_eglSurface, m_eglSurface, m_eglContext);
 }
 
+void AppAdapterXbox::OnMainThreadStartApp() {
+    AppAdapter::OnMainThreadStartApp();
+    try {
+        auto window = winrt::Windows::UI::Core::CoreWindow::GetForCurrentThread();
+        if (window && !IsInitialized()) {
+            InitANGLE(window);
+        }
+    } catch (...) {}
+}
+
 void AppAdapterXbox::SwapBuffers() {
     if (m_eglDisplay != EGL_NO_DISPLAY && m_eglSurface != EGL_NO_SURFACE) {
         eglSwapBuffers(m_eglDisplay, m_eglSurface);
     }
 }
 
-void AppAdapterXbox::OnScreenSizeChange() {
-    auto window = winrt::Windows::UI::Core::CoreWindow::GetForCurrentThread();
-    if (window) {
-        auto bounds = window.Bounds();
-        m_width = bounds.Width;
-        m_height = bounds.Height;
+void AppAdapterXbox::DoFrame() {
+    if (!IsInitialized()) return;
+    if (base::g_base && base::g_base->graphics_server) {
+        if (base::g_base->graphics_server->TryRender()) {
+            SwapBuffers();
+        }
     }
+}
+
+void AppAdapterXbox::OnScreenSizeChange() {
+    try {
+        auto window = winrt::Windows::UI::Core::CoreWindow::GetForCurrentThread();
+        if (window) {
+            auto bounds = window.Bounds();
+            m_width = bounds.Width;
+            m_height = bounds.Height;
+        }
+    } catch (...) {}
 }
 
 void AppAdapterXbox::PollXboxGamepads() {
     if (!base::g_base || !base::g_base->input) return;
 
-    auto gamepads = winrt::Windows::Gaming::Input::Gamepad::Gamepads();
-    for (auto const& pad : gamepads) {
-        auto reading = pad.GetCurrentReading();
-        // Dispatches will be handled via g_base->input->PushJoystickEvent
-    }
+    try {
+        auto gamepads = winrt::Windows::Gaming::Input::Gamepad::Gamepads();
+        for (auto const& pad : gamepads) {
+            auto reading = pad.GetCurrentReading();
+            // Gamepad input handling
+        }
+    } catch (...) {}
 }
 
 auto AppAdapterXbox::GetGraphicsClientContext() -> base::GraphicsClientContext* {
@@ -124,16 +160,15 @@ auto AppAdapterXbox::GetGraphicsClientContext() -> base::GraphicsClientContext* 
 
 void AppAdapterXbox::DoPushMainThreadRunnable(Runnable* runnable) {
     if (!runnable) return;
-    try {
-        auto window = winrt::Windows::UI::Core::CoreWindow::GetForCurrentThread();
-        if (window && window.Dispatcher()) {
-            window.Dispatcher().RunAsync(winrt::Windows::UI::Core::CoreDispatcherPriority::Normal, [runnable]() {
+    if (m_dispatcher) {
+        try {
+            m_dispatcher.RunAsync(winrt::Windows::UI::Core::CoreDispatcherPriority::Normal, [runnable]() {
                 runnable->RunAndLogErrors();
                 delete runnable;
             });
             return;
-        }
-    } catch (...) {}
+        } catch (...) {}
+    }
     runnable->RunAndLogErrors();
     delete runnable;
 }

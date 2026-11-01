@@ -1,4 +1,5 @@
 #include <windows.h>
+#include <winrt/Windows.ApplicationModel.h>
 #include <winrt/Windows.ApplicationModel.Core.h>
 #include <winrt/Windows.ApplicationModel.Activation.h>
 #include <winrt/Windows.UI.Core.h>
@@ -70,6 +71,8 @@ namespace BombSquad {
 
         bool   m_ballisticaInited{false};
 
+        CoreWindow m_window{nullptr};
+
     public:
         IFrameworkView CreateView() {
             return *this;
@@ -80,21 +83,10 @@ namespace BombSquad {
         }
 
         void SetWindow(CoreWindow const& window) {
+            m_window = window;
             window.PointerCursor(CoreCursor(CoreCursorType::Arrow, 0));
             window.Closed({ this, &App::OnWindowClosed });
             window.VisibilityChanged({ this, &App::OnVisibilityChanged });
-
-#if defined(BA_XBOX_BUILD)
-            if (ballistica::xbox::g_app_adapter_xbox) {
-                ballistica::xbox::g_app_adapter_xbox->InitANGLE(window);
-            } else {
-                InitANGLE(window);
-                InitGLResources();
-            }
-#else
-            InitANGLE(window);
-            InitGLResources();
-#endif
         }
 
         void Load(winrt::hstring const&) {
@@ -103,10 +95,18 @@ namespace BombSquad {
                 ballistica::core::CoreConfig config;
                 ballistica::MonolithicMain(config);
                 m_ballisticaInited = true;
+            } catch (const std::exception& e) {
+                OutputDebugStringA(("Ballistica init exception: " + std::string(e.what()) + "\n").c_str());
+                m_ballisticaInited = false;
             } catch (...) {
+                OutputDebugStringA("Ballistica init unknown exception\n");
                 m_ballisticaInited = false;
             }
 #endif
+            if (!m_ballisticaInited && m_window) {
+                InitANGLE(m_window);
+                InitGLResources();
+            }
         }
 
         void Run() {
@@ -121,7 +121,7 @@ namespace BombSquad {
 #if defined(BA_XBOX_BUILD)
                     if (m_ballisticaInited && ballistica::xbox::g_app_adapter_xbox) {
                         ballistica::xbox::g_app_adapter_xbox->PollXboxGamepads();
-                        ballistica::xbox::g_app_adapter_xbox->SwapBuffers();
+                        ballistica::xbox::g_app_adapter_xbox->DoFrame();
                     } else {
                         UpdateAndRender();
                     }
@@ -365,6 +365,10 @@ namespace BombSquad {
 
 int __stdcall wWinMain(HINSTANCE, HINSTANCE, PWSTR, int) {
     winrt::init_apartment(winrt::apartment_type::multi_threaded);
+    try {
+        auto packagePath = winrt::Windows::ApplicationModel::Package::Current().InstalledLocation().Path();
+        SetCurrentDirectoryW(packagePath.c_str());
+    } catch (...) {}
     CoreApplication::Run(winrt::make<BombSquad::App>());
     return 0;
 }

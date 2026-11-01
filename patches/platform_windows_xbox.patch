@@ -1,13 +1,47 @@
 diff --git a/src/ballistica/core/platform/platform.cc b/src/ballistica/core/platform/platform.cc
-index 693b7f75e..a3d46a170 100644
+index 693b7f75e..ae838e735 100644
 --- a/src/ballistica/core/platform/platform.cc
 +++ b/src/ballistica/core/platform/platform.cc
-@@ -80,6 +80,8 @@
+@@ -80,6 +80,9 @@
  #if BA_RIFT_BUILD
  #include "ballistica/core/platform/windows/platform_windows_oculus.h"
  #define BA_PLATFORM_CLASS PlatformWindowsOculus
 +#elif BA_XBOX_BUILD
-+#define BA_PLATFORM_CLASS Platform
++#include "platform_xbox.h"
++#define BA_PLATFORM_CLASS PlatformXbox
  #else  // generic windows
  #include "ballistica/core/platform/windows/platform_windows.h"
  #define BA_PLATFORM_CLASS PlatformWindows
+diff --git a/src/ballistica/core/python/core_python.cc b/src/ballistica/core/python/core_python.cc
+index 2d5f2f0de..3c08ed24f 100644
+--- a/src/ballistica/core/python/core_python.cc
++++ b/src/ballistica/core/python/core_python.cc
+@@ -175,6 +175,20 @@ void CorePython::InitPython() {
+       // noise if we don't seem to be there. (otherwise it leads to cryptic
+       // Python init messages about locale module not being found/etc. which
+       // is not very helpful).
++#if BA_XBOX_BUILD
++      if (!g_core->platform->FilePathExists("ba_data")) {
++        FatalError(
++            "BallisticaKit seems to be running from the wrong "
++            "directory; ba_data isn't here.\nCWD is "
++            + g_core->platform->GetCWD());
++      }
++      PyWideStringList_Append(&config.module_search_paths,
++                              Py_DecodeLocale(".", nullptr));
++      PyWideStringList_Append(&config.module_search_paths,
++                              Py_DecodeLocale("python313.zip", nullptr));
++      PyWideStringList_Append(&config.module_search_paths,
++                              Py_DecodeLocale("ba_data/python", nullptr));
++#else
+       if (!g_core->platform->FilePathExists("DLLs")
+           || (!g_core->platform->FilePathExists("lib"))
+           || (!g_core->platform->FilePathExists("ba_data"))) {
+@@ -200,6 +214,7 @@ void CorePython::InitPython() {
+                               Py_DecodeLocale("lib", nullptr));
+       PyWideStringList_Append(&config.module_search_paths,
+                               Py_DecodeLocale("DLLs", nullptr));
++#endif
+     } else {
+       auto pylibpath = g_core->platform->GetDataDirectoryMonolithicDefault()
+                        + BA_DIRSLASH + "pylib";
