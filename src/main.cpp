@@ -1,5 +1,4 @@
 #include <windows.h>
-#include <errhandlingapi.h>
 #include <winrt/Windows.ApplicationModel.h>
 #include <winrt/Windows.ApplicationModel.Core.h>
 #include <winrt/Windows.ApplicationModel.Activation.h>
@@ -530,28 +529,7 @@ namespace BombSquad {
 
 } // namespace BombSquad
 
-static LONG WINAPI XboxCrashHandler(EXCEPTION_POINTERS* ep) {
-    if (ep && ep->ExceptionRecord) {
-        DWORD code = ep->ExceptionRecord->ExceptionCode;
-        if (code == EXCEPTION_ACCESS_VIOLATION || 
-            code == EXCEPTION_ILLEGAL_INSTRUCTION || 
-            code == EXCEPTION_STACK_OVERFLOW) {
-            char msg[128];
-            snprintf(msg, sizeof(msg), "CRASH 0x%08lX at 0x%p", (unsigned long)code, ep->ExceptionRecord->ExceptionAddress);
-            BootLog("[FATAL CRASH] %s", msg);
-            BombSquad::XboxConsoleRenderer::Instance().SetHalted(true, msg);
-            if (winrt::Windows::UI::Core::CoreWindow::GetForCurrentThread() == nullptr) {
-                while (true) {
-                    Sleep(500);
-                }
-            }
-        }
-    }
-    return EXCEPTION_CONTINUE_SEARCH;
-}
-
 int __stdcall wWinMain(HINSTANCE, HINSTANCE, PWSTR, int) {
-    AddVectoredExceptionHandler(1, XboxCrashHandler);
     InitXboxLogger();
     BootLog("[Main] wWinMain entered");
     winrt::init_apartment(winrt::apartment_type::multi_threaded);
