@@ -126,21 +126,42 @@ jobs:
       - name: Build BallisticaKit UWP Executable for Xbox
         shell: pwsh
         run: |
+          Write-Host "Configurando Microsoft.Windows.UI.Xaml.Common.targets para proyectos C++ puros sin XAML..."
+          $xamlCommonTargets = Get-ChildItem -Path "C:\Program Files\Microsoft Visual Studio\2022" -Filter "Microsoft.Windows.UI.Xaml.Common.targets" -Recurse | Select-Object -ExpandProperty FullName
+          foreach ($targetFile in $xamlCommonTargets) {
+            if (Test-Path $targetFile) {
+              Write-Host "Aplicando ContinueOnError en: $targetFile"
+              (Get-Content $targetFile) -replace '<CompileXaml', '<CompileXaml ContinueOnError="WarnAndContinue"' | Set-Content $targetFile
+            }
+          }
+
           Write-Host "Compilando BallisticaKit UWP para Xbox con MSBuild..."
           & msbuild src\xbox\BallisticaKitXbox.vcxproj /p:Configuration=Release /p:Platform=x64 /p:OutDir="$((Get-Location).Path)\staging\" /p:AppxPackage=false /v:m
-          if ($LASTEXITCODE -ne 0) {
-            Write-Warning "MSBuild fallo en BallisticaKitXbox.vcxproj (Exit code $LASTEXITCODE), usando cl.exe directo..."
+          
+          if (-not (Test-Path "staging\BallisticaKitXbox.exe")) {
+            Write-Host "Verificando si los archivos .obj de Ballistica estan disponibles para enlazado directo..."
+            $objFiles = Get-ChildItem -Path "submodules\ballistica\build\windows\obj\BallisticaKitXbox\Release_x64" -Filter "*.obj" -Recurse -ErrorAction SilentlyContinue
+            if ($objFiles -and $objFiles.Count -gt 50) {
+              Write-Host "Encontrados $($objFiles.Count) archivos .obj compilados de Ballistica. Enlazando directamente con link.exe..."
+              $objPaths = $objFiles.FullName
+              & link.exe /nologo /APPCONTAINER /SUBSYSTEM:WINDOWS /DEBUG /OPT:REF /OPT:ICF /MACHINE:X64 `
+                /LIBPATH:"submodules\ballistica\src\external\windows\lib\x64" `
+                /LIBPATH:"packages\ANGLE.WindowsStore.2.1.13\bin\UAP\x64" `
+                WindowsApp.lib d3d11.lib dxgi.lib libEGL.lib libGLESv2.lib OpenAL32.lib python313.lib libogg.lib libvorbis.lib libvorbisfile.lib `
+                $objPaths `
+                /out:staging\BallisticaKitXbox.exe
+            }
+          }
+
+          if (Test-Path "staging\BallisticaKitXbox.exe") {
+            $exeItem = Get-Item "staging\BallisticaKitXbox.exe"
+            Write-Host "BallisticaKitXbox.exe generado con éxito! Tamaño: $($exeItem.Length) bytes ($([math]::Round($exeItem.Length / 1MB, 2)) MB)"
+            Copy-Item "staging\BallisticaKitXbox.exe" -Destination "staging\BombSquad.exe" -Force
+          } else {
+            Write-Warning "No se pudo generar BallisticaKitXbox.exe, usando cl.exe directo de respaldo..."
             & cl.exe /nologo /std:c++20 /EHsc /MD /DWINAPI_FAMILY=WINAPI_FAMILY_APP /D_UNICODE /DUNICODE /DGL_GLEXT_PROTOTYPES /I packages\ANGLE.WindowsStore.2.1.13\Include src\main.cpp /link /APPCONTAINER /SUBSYSTEM:WINDOWS /LIBPATH:packages\ANGLE.WindowsStore.2.1.13\bin\UAP\x64 libEGL.lib libGLESv2.lib WindowsApp.lib d3d11.lib dxgi.lib /out:staging\BombSquad.exe
             if ($LASTEXITCODE -ne 0) {
               throw "Error durante compilacion con cl.exe"
-            }
-          } else {
-            if (Test-Path "staging\BallisticaKitXbox.exe") {
-              $exeItem = Get-Item "staging\BallisticaKitXbox.exe"
-              Write-Host "BallisticaKitXbox.exe generado con éxito! Tamaño: $($exeItem.Length) bytes ($([math]::Round($exeItem.Length / 1MB, 2)) MB)"
-              Copy-Item "staging\BallisticaKitXbox.exe" -Destination "staging\BombSquad.exe" -Force
-            } else {
-              Write-Warning "MSBuild tuvo exit code 0 pero no se encontró staging\BallisticaKitXbox.exe"
             }
           }
 

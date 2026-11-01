@@ -198,7 +198,7 @@
       <LinkTimeCodeGeneration>UseFastLinkTimeCodeGeneration</LinkTimeCodeGeneration>
       <IgnoreSpecificDefaultLibraries>SDL2main.lib;%(IgnoreSpecificDefaultLibraries)</IgnoreSpecificDefaultLibraries>
       <AdditionalLibraryDirectories>../../submodules/ballistica/src/external/windows/lib/$(Platform);$(ProjectDir)../../packages/ANGLE.WindowsStore.2.1.13/bin/UAP/x64</AdditionalLibraryDirectories>
-      <AdditionalDependencies>WindowsApp.lib;d3d11.lib;dxgi.lib;libEGL.lib;libGLESv2.lib;OpenAL32.lib;python313.lib;libogg.lib;libvorbis.lib;libvorbisfile.lib;libzstd.lib;%(AdditionalDependencies)</AdditionalDependencies>
+      <AdditionalDependencies>WindowsApp.lib;d3d11.lib;dxgi.lib;libEGL.lib;libGLESv2.lib;OpenAL32.lib;python313.lib;libogg.lib;libvorbis.lib;libvorbisfile.lib;%(AdditionalDependencies)</AdditionalDependencies>
     </Link>
   </ItemDefinitionGroup>
   <ItemGroup>
