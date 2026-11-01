@@ -47,3 +47,49 @@ index 2d5f2f0de..bc66338b6 100644
      } else {
        auto pylibpath = g_core->platform->GetDataDirectoryMonolithicDefault()
                         + BA_DIRSLASH + "pylib";
+diff --git a/tools/efro/logging.py b/tools/efro/logging.py
+index 0afab5a4c..838fbce9d 100644
+--- a/tools/efro/logging.py
++++ b/tools/efro/logging.py
+@@ -680,12 +680,14 @@ class FileLogEcho:
+ 
+     def write(self, output: Any) -> None:
+         """Override standard write call."""
+-        self._original.write(output)
++        if self._original is not None:
++            self._original.write(output)
+         self._handler.file_write(self._name, output)
+ 
+     def flush(self) -> None:
+         """Flush the file."""
+-        self._original.flush()
++        if self._original is not None:
++            self._original.flush()
+ 
+         # We also use this as a hint to ship whatever file chunks
+         # we've accumulated (we have to try and be smart about breaking
+@@ -694,7 +696,9 @@ class FileLogEcho:
+ 
+     def isatty(self) -> bool:
+         """Are we a terminal?"""
+-        return self._original.isatty()
++        if self._original is None:
++            return False
++        return getattr(self._original, 'isatty', lambda: False)()
+ 
+     def fileno(self) -> int:
+         """Return the underlying file descriptor.
+diff --git a/tools/efro/terminal.py b/tools/efro/terminal.py
+index 4ddbcf153..cc62ab1d5 100644
+--- a/tools/efro/terminal.py
++++ b/tools/efro/terminal.py
+@@ -73,8 +73,7 @@ def _default_color_enabled() -> bool:
+     import platform
+ 
+     # If our stdout is not attached to a terminal, go with no-color.
+-    assert sys.__stdout__ is not None
+-    if not sys.__stdout__.isatty():
++    if sys.__stdout__ is None or not getattr(sys.__stdout__, 'isatty', lambda: False)():
+         return False
+ 
+     termenv = os.environ.get('TERM')
