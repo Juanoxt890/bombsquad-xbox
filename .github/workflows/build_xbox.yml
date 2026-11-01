@@ -126,23 +126,11 @@ jobs:
       - name: Build BallisticaKit UWP Executable for Xbox
         shell: pwsh
         run: |
-          Write-Host "Configurando Microsoft.Windows.UI.Xaml.Common.targets para proyectos C++ puros sin XAML..."
-          $xamlCommonTargets = Get-ChildItem -Path "C:\Program Files\Microsoft Visual Studio\2022" -Filter "Microsoft.Windows.UI.Xaml.Common.targets" -Recurse | Select-Object -ExpandProperty FullName
-          foreach ($targetFile in $xamlCommonTargets) {
-            if (Test-Path $targetFile) {
-              Write-Host "Aplicando ContinueOnError en: $targetFile"
-              (Get-Content $targetFile) | ForEach-Object {
-                if ($_ -match '<CompileXaml') {
-                  if ($_ -match 'ContinueOnError="[^"]*"') {
-                    $_ -replace 'ContinueOnError="[^"]*"', 'ContinueOnError="WarnAndContinue"'
-                  } else {
-                    $_ -replace '<CompileXaml', '<CompileXaml ContinueOnError="WarnAndContinue"'
-                  }
-                } else {
-                  $_
-                }
-              } | Set-Content $targetFile
-            }
+          Write-Host "Desactivando infraestructura XAML para proyecto C++ nativo puro..."
+          $emptyProject = '<Project xmlns="http://schemas.microsoft.com/developer/msbuild/2003" />'
+          Get-ChildItem -Path "C:\Program Files\Microsoft Visual Studio\2022" -Filter "*Xaml*.targets" -Recurse | ForEach-Object {
+            Set-Content -Path $_.FullName -Value $emptyProject -Force
+            Write-Host "Desactivado: $($_.FullName)"
           }
 
           Write-Host "Compilando BallisticaKit UWP para Xbox con MSBuild..."
