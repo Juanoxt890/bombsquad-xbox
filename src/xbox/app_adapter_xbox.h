@@ -29,7 +29,12 @@
 #define EGL_PLATFORM_ANGLE_ENABLE_AUTOMATIC_TRIM_ANGLE 0x320F
 #endif
 
+#include <unordered_map>
 #include "ballistica/base/app_adapter/app_adapter.h"
+
+namespace ballistica::base {
+class JoystickInput;
+}
 
 namespace ballistica::xbox {
 
@@ -49,6 +54,7 @@ public:
     auto ManagesMainThreadEventLoop() const -> bool override { return false; }
     void OnMainThreadStartApp() override;
     void OnScreenSizeChange() override;
+    auto GetGraphicsSettings() -> base::GraphicsSettings* override;
     void ApplyGraphicsSettings(const base::GraphicsSettings* settings) override;
     auto GetGraphicsClientContext() -> base::GraphicsClientContext* override;
     void DoPushMainThreadRunnable(Runnable* runnable) override;
@@ -76,6 +82,19 @@ private:
     std::mutex m_graphicsCallsMutex;
     std::vector<Runnable*> m_mainCalls;
     std::mutex m_mainCallsMutex;
+
+    // Gamepad input tracking
+    struct GamepadState {
+        base::JoystickInput* joystick{nullptr};
+        uint32_t buttons{0};
+        int16_t thumbLX{0};
+        int16_t thumbLY{0};
+        int16_t thumbRX{0};
+        int16_t thumbRY{0};
+        int16_t triggerL{0};
+        int16_t triggerR{0};
+    };
+    std::unordered_map<uint64_t, GamepadState> m_gamepads;
 };
 
 extern AppAdapterXbox* g_app_adapter_xbox;

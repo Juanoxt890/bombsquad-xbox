@@ -5,8 +5,12 @@
 #include <winrt/Windows.Foundation.Collections.h>
 #include "ballistica/core/core.h"
 #include "ballistica/base/base.h"
+#include "ballistica/base/logic/logic.h"
 #include "ballistica/base/input/input.h"
+#include "ballistica/base/input/device/joystick_input.h"
+#include "ballistica/base/graphics/graphics.h"
 #include "ballistica/base/graphics/graphics_server.h"
+#include "ballistica/base/graphics/support/graphics_settings.h"
 #include "ballistica/base/graphics/support/graphics_client_context.h"
 #include "ballistica/base/graphics/gl/renderer_gl.h"
 #include "xbox_logger.h"
@@ -159,6 +163,18 @@ void AppAdapterXbox::OnMainThreadStartApp() {
             InitANGLE(window);
         }
     } catch (...) {}
+
+    // Inform logic thread of initial screen resolution
+    if (base::g_base && base::g_base->logic && base::g_base->logic->event_loop()) {
+        float w = (m_width > 0.0f) ? m_width : 1920.0f;
+        float h = (m_height > 0.0f) ? m_height : 1080.0f;
+        BootLog("[AppAdapterXbox] Dispatching initial screen resolution %.0fx%.0f to LogicThread", w, h);
+        base::g_base->logic->event_loop()->PushCall([w, h] {
+            if (base::g_base && base::g_base->graphics) {
+                base::g_base->graphics->SetScreenResolution(w, h);
+            }
+        });
+    }
 }
 
 void AppAdapterXbox::SwapBuffers() {
@@ -208,7 +224,7 @@ auto AppAdapterXbox::DoFrame() -> bool {
                 if (gs->TryRender()) {
                     SwapBuffers();
                     if (s_renderedFrames++ == 0) {
-                        BootLog("[AppAdapterXbox] First native 3D game frame rendered on Xbox display!");
+                        BootLog("[AppAdapterXbox] First native 3D game frame rendered on Xbox display! Resolution: %.0fx%.0f", m_width, m_height);
                     }
                     return true;
                 }
@@ -231,16 +247,136 @@ void AppAdapterXbox::OnScreenSizeChange() {
             m_height = bounds.Height;
         }
     } catch (...) {}
+
+    if (base::g_base && base::g_base->logic && base::g_base->logic->event_loop()) {
+        float w = (m_width > 0.0f) ? m_width : 1920.0f;
+        float h = (m_height > 0.0f) ? m_height : 1080.0f;
+        base::g_base->logic->event_loop()->PushCall([w, h] {
+            if (base::g_base && base::g_base->graphics) {
+                base::g_base->graphics->SetScreenResolution(w, h);
+            }
+        });
+    }
+}
+
+auto AppAdapterXbox::GetGraphicsSettings() -> base::GraphicsSettings* {
+    auto* s = new base::GraphicsSettings();
+    float w = (m_width > 0.0f) ? m_width : 1920.0f;
+    float h = (m_height > 0.0f) ? m_height : 1080.0f;
+    s->resolution = Vector2f(w, h);
+    s->resolution_virtual = Vector2f(w, h);
+    return s;
 }
 
 void AppAdapterXbox::PollXboxGamepads() {
     if (!base::g_base || !base::g_base->input) return;
 
     try {
-        auto gamepads = winrt::Windows::Gaming::Input::Gamepad::Gamepads();
-        for (auto const& pad : gamepads) {
+        using namespace winrt::Windows::Gaming::Input;
+        auto gamepads = Gamepad::Gamepads();
+
+        for (uint32_t i = 0; i < gamepads.Size(); ++i) {
+            auto pad = gamepads.GetAt(i);
+            uint64_t padId = reinterpret_cast<uint64_t>(winrt::get_abi(pad));
+            auto& state = m_gamepads[padId];
+
+            if (!state.joystick) {
+                BootLog("[AppAdapterXbox] Creating JoystickInput for Xbox controller #%u", i);
+                state.joystick = Object::NewDeferred<base::JoystickInput>(-1, "XInput Controller", true, false);
+                base::g_base->input->PushAddInputDeviceCall(state.joystick, true);
+            }
+
             auto reading = pad.GetCurrentReading();
-            // Gamepad input handling
+
+            // 1. Process Buttons (changes)
+            uint32_t curButtons = static_cast<uint32_t>(reading.Buttons);
+            uint32_t prevButtons = state.buttons;
+            uint32_t changedButtons = curButtons ^ prevButtons;
+
+            if (changedButtons != 0) {
+                // Button mapping matching Ballistica standard & XInput:
+                // 0: A (Jump), 1: B (Bomb / Cancel), 2: X (Punch), 3: Y (Pickup)
+                // 4: LeftShoulder, 5: RightShoulder, 6: View/Back, 7: Menu/Start
+                struct ButtonMap {
+                    GamepadButtons bit;
+                    int sdlBtn;
+                };
+                static const ButtonMap maps[] = {
+                    { GamepadButtons::A, 0 },
+                    { GamepadButtons::B, 1 },
+                    { GamepadButtons::X, 2 },
+                    { GamepadButtons::Y, 3 },
+                    { GamepadButtons::LeftShoulder, 4 },
+                    { GamepadButtons::RightShoulder, 5 },
+                    { GamepadButtons::View, 6 },
+                    { GamepadButtons::Menu, 7 },
+                    { GamepadButtons::LeftThumbstick, 8 },
+                    { GamepadButtons::RightThumbstick, 9 },
+                    { GamepadButtons::DPadUp, 10 },
+                    { GamepadButtons::DPadDown, 11 },
+                    { GamepadButtons::DPadLeft, 12 },
+                    { GamepadButtons::DPadRight, 13 },
+                };
+
+                for (const auto& m : maps) {
+                    uint32_t bitVal = static_cast<uint32_t>(m.bit);
+                    if (changedButtons & bitVal) {
+                        bool isDown = (curButtons & bitVal) != 0;
+                        SDL_Event e{};
+                        e.type = isDown ? SDL_JOYBUTTONDOWN : SDL_JOYBUTTONUP;
+                        e.jbutton.button = static_cast<uint8_t>(m.sdlBtn);
+                        base::g_base->input->PushJoystickEvent(e, state.joystick);
+                    }
+                }
+                state.buttons = curButtons;
+            }
+
+            // 2. Process Thumbsticks (Analog axes)
+            // Left Stick: Axis 0 (X), Axis 1 (Y - inverted in SDL: positive down)
+            const double deadZone = 0.15;
+            double lx = (std::abs(reading.LeftThumbstickX) > deadZone) ? reading.LeftThumbstickX : 0.0;
+            double ly = (std::abs(reading.LeftThumbstickY) > deadZone) ? -reading.LeftThumbstickY : 0.0;
+
+            int16_t curLX = static_cast<int16_t>(lx * 32767.0);
+            int16_t curLY = static_cast<int16_t>(ly * 32767.0);
+
+            if (std::abs(curLX - state.thumbLX) > 200) {
+                SDL_Event e{};
+                e.type = SDL_JOYAXISMOTION;
+                e.jaxis.axis = 0;
+                e.jaxis.value = curLX;
+                base::g_base->input->PushJoystickEvent(e, state.joystick);
+                state.thumbLX = curLX;
+            }
+            if (std::abs(curLY - state.thumbLY) > 200) {
+                SDL_Event e{};
+                e.type = SDL_JOYAXISMOTION;
+                e.jaxis.axis = 1;
+                e.jaxis.value = curLY;
+                base::g_base->input->PushJoystickEvent(e, state.joystick);
+                state.thumbLY = curLY;
+            }
+
+            // Triggers: Left Trigger (Axis 4), Right Trigger (Axis 5)
+            int16_t curTL = static_cast<int16_t>(reading.LeftTrigger * 32767.0);
+            int16_t curTR = static_cast<int16_t>(reading.RightTrigger * 32767.0);
+
+            if (std::abs(curTL - state.triggerL) > 300) {
+                SDL_Event e{};
+                e.type = SDL_JOYAXISMOTION;
+                e.jaxis.axis = 4;
+                e.jaxis.value = curTL;
+                base::g_base->input->PushJoystickEvent(e, state.joystick);
+                state.triggerL = curTL;
+            }
+            if (std::abs(curTR - state.triggerR) > 300) {
+                SDL_Event e{};
+                e.type = SDL_JOYAXISMOTION;
+                e.jaxis.axis = 5;
+                e.jaxis.value = curTR;
+                base::g_base->input->PushJoystickEvent(e, state.joystick);
+                state.triggerR = curTR;
+            }
         }
     } catch (...) {}
 }
@@ -266,6 +402,9 @@ void AppAdapterXbox::ApplyGraphicsSettings(const base::GraphicsSettings* setting
 
         BootLog("[AppAdapterXbox] Loading RendererGL shaders & buffers (ES 3.0)...");
         gs->LoadRenderer();
+        if (gs->renderer()) {
+            gs->renderer()->OnScreenSizeChange();
+        }
         BootLog("[AppAdapterXbox] RendererGL loaded successfully! Ready to render.");
     } catch (const std::exception& e) {
         BootLog("[AppAdapterXbox] FATAL EXCEPTION in ApplyGraphicsSettings: %s", e.what());
