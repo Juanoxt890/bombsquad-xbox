@@ -13,10 +13,10 @@ index 693b7f75e..ae838e735 100644
  #include "ballistica/core/platform/windows/platform_windows.h"
  #define BA_PLATFORM_CLASS PlatformWindows
 diff --git a/src/ballistica/core/python/core_python.cc b/src/ballistica/core/python/core_python.cc
-index 2d5f2f0de..3c08ed24f 100644
+index 2d5f2f0de..bc66338b6 100644
 --- a/src/ballistica/core/python/core_python.cc
 +++ b/src/ballistica/core/python/core_python.cc
-@@ -175,6 +175,20 @@ void CorePython::InitPython() {
+@@ -175,6 +175,22 @@ void CorePython::InitPython() {
        // noise if we don't seem to be there. (otherwise it leads to cryptic
        // Python init messages about locale module not being found/etc. which
        // is not very helpful).
@@ -39,7 +39,7 @@ index 2d5f2f0de..3c08ed24f 100644
        if (!g_core->platform->FilePathExists("DLLs")
            || (!g_core->platform->FilePathExists("lib"))
            || (!g_core->platform->FilePathExists("ba_data"))) {
-@@ -200,6 +214,7 @@ void CorePython::InitPython() {
+@@ -200,6 +216,7 @@ void CorePython::InitPython() {
                                Py_DecodeLocale("lib", nullptr));
        PyWideStringList_Append(&config.module_search_paths,
                                Py_DecodeLocale("DLLs", nullptr));
