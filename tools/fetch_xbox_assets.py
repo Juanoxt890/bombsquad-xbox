@@ -13,6 +13,7 @@ import os
 import sys
 import json
 import time
+import zlib
 import urllib.request
 from concurrent.futures import ThreadPoolExecutor, as_completed
 
@@ -46,9 +47,24 @@ def main():
         rel_path, md5 = item
         dest_path = os.path.join(ballistica_dir, rel_path.replace('/', os.sep))
         
-        # Si ya existe y tiene tamaño mayor a 0, omitir descarga
+        # Si ya existe y no es efca, omitir descarga
         if os.path.exists(dest_path) and os.path.getsize(dest_path) > 0:
-            return False, rel_path
+            try:
+                with open(dest_path, 'rb') as f:
+                    head = f.read(4)
+                if head != b'efca':
+                    return False, rel_path
+                # Si existe pero es un contenedor efca comprimido, descomprimirlo
+                with open(dest_path, 'rb') as f:
+                    raw = f.read()
+                metalen = raw[4]
+                datac = raw[5 + metalen:]
+                data = zlib.decompress(datac)
+                with open(dest_path, 'wb') as f:
+                    f.write(data)
+                return True, rel_path
+            except Exception:
+                pass
 
         os.makedirs(os.path.dirname(dest_path), exist_ok=True)
         subpath = f"{md5[:2]}/{md5[2:4]}/{md5[4:]}"
@@ -59,7 +75,16 @@ def main():
         while retries > 0:
             try:
                 with urllib.request.urlopen(req, timeout=15) as resp:
-                    data = resp.read()
+                    raw = resp.read()
+
+                # Descomprimir contenedor efrocache efca si está comprimido
+                if raw[:4] == b'efca' and len(raw) > 5:
+                    metalen = raw[4]
+                    datac = raw[5 + metalen:]
+                    data = zlib.decompress(datac)
+                else:
+                    data = raw
+
                 with open(dest_path, 'wb') as f:
                     f.write(data)
                 return True, rel_path
