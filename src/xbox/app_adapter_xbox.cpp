@@ -7,6 +7,8 @@
 #include "ballistica/base/input/input.h"
 #include "ballistica/base/graphics/graphics_server.h"
 #include "ballistica/base/graphics/support/graphics_client_context.h"
+#include "ballistica/base/graphics/gl/renderer_gl.h"
+#include "xbox_logger.h"
 
 namespace ballistica::xbox {
 
@@ -189,8 +191,30 @@ void AppAdapterXbox::PollXboxGamepads() {
     } catch (...) {}
 }
 
+void AppAdapterXbox::ApplyGraphicsSettings(const base::GraphicsSettings* settings) {
+    auto* gs = base::g_base ? base::g_base->graphics_server : nullptr;
+    if (!gs) return;
+
+    if (gs->renderer() && gs->renderer_loaded()) {
+        gs->UnloadRenderer();
+    }
+    if (!gs->renderer()) {
+        BootLog("[AppAdapterXbox] Creating RendererGL for Xbox Series ANGLE display");
+        gs->set_renderer(new base::RendererGL());
+    }
+
+    if (settings) {
+        gs->set_graphics_quality_requested(settings->graphics_quality);
+        gs->set_texture_quality_requested(settings->texture_quality);
+    }
+
+    BootLog("[AppAdapterXbox] Loading RendererGL shaders & buffers");
+    gs->LoadRenderer();
+    BootLog("[AppAdapterXbox] RendererGL loaded successfully!");
+}
+
 auto AppAdapterXbox::GetGraphicsClientContext() -> base::GraphicsClientContext* {
-    return nullptr;
+    return new base::GraphicsClientContext();
 }
 
 void AppAdapterXbox::DoPushMainThreadRunnable(Runnable* runnable) {

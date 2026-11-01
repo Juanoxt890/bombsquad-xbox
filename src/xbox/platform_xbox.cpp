@@ -454,8 +454,10 @@ auto PlatformXbox::ReportFatalError(const std::string& message, bool in_top_leve
 auto PlatformXbox::HandleFatalError(bool exit_cleanly, bool in_top_level_exception_handler) -> bool {
   BootLog("[PlatformXbox] Intercepted HandleFatalError - Halting safely on live on-screen console to prevent app closure.");
   BombSquad::XboxConsoleRenderer::Instance().SetHalted(true, "Fatal Error encountered. Process held open on live console.");
-  if (!in_top_level_exception_handler) {
-    throw std::runtime_error("Fatal Error: " + BombSquad::XboxConsoleRenderer::Instance().GetHaltMessage());
+  // NEVER throw an exception across threads, as uncaught exceptions on worker threads invoke std::terminate() and kill the UWP app!
+  // Instead, freeze this thread in an idle loop so the main thread's render loop can continue displaying the diagnostic console.
+  while (true) {
+    Sleep(500);
   }
   return true;
 }

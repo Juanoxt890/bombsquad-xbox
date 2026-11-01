@@ -49,6 +49,7 @@ public:
     auto ManagesMainThreadEventLoop() const -> bool override { return false; }
     void OnMainThreadStartApp() override;
     void OnScreenSizeChange() override;
+    void ApplyGraphicsSettings(const base::GraphicsSettings* settings) override;
     auto GetGraphicsClientContext() -> base::GraphicsClientContext* override;
     void DoPushMainThreadRunnable(Runnable* runnable) override;
 

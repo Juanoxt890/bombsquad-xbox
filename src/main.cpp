@@ -237,10 +237,10 @@ namespace BombSquad {
                         }
 
                         case AppState::LAUNCHING_BALLISTICA: {
-                            RenderLoadingScreen(false);
 #if defined(BA_XBOX_BUILD)
                             try {
                                 BootLog("[App] Launching ballistica::MonolithicMain...");
+                                RenderLoadingScreen(false);
                                 auto bounds = window.Bounds();
                                 ballistica::xbox::AppAdapterXbox::SetSharedEGL(m_eglDisplay, m_eglContext, m_eglSurface, m_eglConfig, bounds.Width, bounds.Height);
 
@@ -529,7 +529,27 @@ namespace BombSquad {
 
 } // namespace BombSquad
 
+static LONG WINAPI XboxCrashHandler(EXCEPTION_POINTERS* ep) {
+    if (ep && ep->ExceptionRecord) {
+        DWORD code = ep->ExceptionRecord->ExceptionCode;
+        if (code == 0xE06D7363 || code == 0x40010006 || code == 0x406D1388) {
+            return EXCEPTION_CONTINUE_SEARCH;
+        }
+        char msg[128];
+        snprintf(msg, sizeof(msg), "CRASH 0x%08lX at 0x%p", (unsigned long)code, ep->ExceptionRecord->ExceptionAddress);
+        BootLog("[FATAL CRASH] %s", msg);
+        XboxConsoleRenderer::Instance().SetHalted(true, msg);
+        if (winrt::Windows::UI::Core::CoreWindow::GetForCurrentThread() == nullptr) {
+            while (true) {
+                Sleep(500);
+            }
+        }
+    }
+    return EXCEPTION_CONTINUE_SEARCH;
+}
+
 int __stdcall wWinMain(HINSTANCE, HINSTANCE, PWSTR, int) {
+    AddVectoredExceptionHandler(1, XboxCrashHandler);
     InitXboxLogger();
     BootLog("[Main] wWinMain entered");
     winrt::init_apartment(winrt::apartment_type::multi_threaded);
