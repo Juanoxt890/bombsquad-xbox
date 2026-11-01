@@ -1,4 +1,5 @@
 #include <windows.h>
+#include <errhandlingapi.h>
 #include <winrt/Windows.ApplicationModel.h>
 #include <winrt/Windows.ApplicationModel.Core.h>
 #include <winrt/Windows.ApplicationModel.Activation.h>
@@ -532,16 +533,17 @@ namespace BombSquad {
 static LONG WINAPI XboxCrashHandler(EXCEPTION_POINTERS* ep) {
     if (ep && ep->ExceptionRecord) {
         DWORD code = ep->ExceptionRecord->ExceptionCode;
-        if (code == 0xE06D7363 || code == 0x40010006 || code == 0x406D1388) {
-            return EXCEPTION_CONTINUE_SEARCH;
-        }
-        char msg[128];
-        snprintf(msg, sizeof(msg), "CRASH 0x%08lX at 0x%p", (unsigned long)code, ep->ExceptionRecord->ExceptionAddress);
-        BootLog("[FATAL CRASH] %s", msg);
-        XboxConsoleRenderer::Instance().SetHalted(true, msg);
-        if (winrt::Windows::UI::Core::CoreWindow::GetForCurrentThread() == nullptr) {
-            while (true) {
-                Sleep(500);
+        if (code == EXCEPTION_ACCESS_VIOLATION || 
+            code == EXCEPTION_ILLEGAL_INSTRUCTION || 
+            code == EXCEPTION_STACK_OVERFLOW) {
+            char msg[128];
+            snprintf(msg, sizeof(msg), "CRASH 0x%08lX at 0x%p", (unsigned long)code, ep->ExceptionRecord->ExceptionAddress);
+            BootLog("[FATAL CRASH] %s", msg);
+            BombSquad::XboxConsoleRenderer::Instance().SetHalted(true, msg);
+            if (winrt::Windows::UI::Core::CoreWindow::GetForCurrentThread() == nullptr) {
+                while (true) {
+                    Sleep(500);
+                }
             }
         }
     }
