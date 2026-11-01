@@ -33,6 +33,8 @@ index 2d5f2f0de..3c08ed24f 100644
 +                              Py_DecodeLocale("python313.zip", nullptr));
 +      PyWideStringList_Append(&config.module_search_paths,
 +                              Py_DecodeLocale("ba_data/python", nullptr));
++      PyWideStringList_Append(&config.module_search_paths,
++                              Py_DecodeLocale("ba_data/python-site-packages", nullptr));
 +#else
        if (!g_core->platform->FilePathExists("DLLs")
            || (!g_core->platform->FilePathExists("lib"))

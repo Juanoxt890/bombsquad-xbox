@@ -142,6 +142,9 @@ namespace BombSquad {
             bool hasPythonDir = CheckDir(L"ba_data\\python", "Ballistica Python Root");
             bool hasBaBase    = CheckDir(L"ba_data\\python\\babase", "Ballistica babase Package");
             bool hasBaClassic = CheckDir(L"ba_data\\python\\baclassic", "Ballistica baclassic Package");
+            bool hasEfro      = CheckDir(L"ba_data\\python\\efro", "Ballistica efro Package");
+            bool hasBaCommon  = CheckDir(L"ba_data\\python\\bacommon", "Ballistica bacommon Package");
+            bool hasSitePkgs  = CheckDir(L"ba_data\\python-site-packages", "Ballistica Site Packages");
 
             // 3. Game Media Assets
             bool hasFontsDir  = CheckDir(L"ba_data\\fonts", "Ballistica Fonts Directory");
@@ -167,7 +170,7 @@ namespace BombSquad {
             BootLog("[Preflight] GL_VERSION: %s", glVersion ? glVersion : "Unknown");
 
             bool allOk = hasPythonZip && hasPythonDll && hasPthFile &&
-                         hasPythonDir && hasBaBase && hasBaClassic &&
+                         hasPythonDir && hasBaBase && hasBaClassic && hasEfro && hasBaCommon && hasSitePkgs &&
                          hasFontsDir && hasFontSmall && hasDataDir && hasLangData &&
                          hasAudioDir && hasTextures && hasMeshes &&
                          hasOpenAL && hasVorbis && hasVorbisF && hasOgg;

@@ -91,6 +91,19 @@ jobs:
           # Copiar scripts de Python de Ballistica (src\assets\ba_data\python) a staging
           Copy-Item -Recurse -Force src\assets\ba_data\python ..\..\staging\ba_data\python
           Write-Host "Copiados scripts de Python a staging\ba_data\python"
+
+          # Copiar tools\efro y tools\bacommon requeridos por Ballistica en runtime
+          Copy-Item -Recurse -Force tools\efro ..\..\staging\ba_data\python\efro
+          Copy-Item -Recurse -Force tools\bacommon ..\..\staging\ba_data\python\bacommon
+          Write-Host "Copiados paquetes efro y bacommon a staging\ba_data\python"
+
+          # Copiar python-site-packages a staging\ba_data\python-site-packages y staging\ba_data\python
+          if (Test-Path "build\assets\ba_data\python-site-packages") {
+            New-Item -ItemType Directory -Force -Path ..\..\staging\ba_data\python-site-packages
+            Copy-Item -Recurse -Force build\assets\ba_data\python-site-packages\* ..\..\staging\ba_data\python-site-packages\
+            Copy-Item -Recurse -Force build\assets\ba_data\python-site-packages\* ..\..\staging\ba_data\python\
+            Write-Host "Copiados paquetes de python-site-packages a staging"
+          }
           cd ..\..
 
       - name: Bundle Python 3.13 Runtime & OpenAL Soft DLLs
@@ -108,7 +121,7 @@ jobs:
           Remove-Item -Force "python-embed.zip"
 
           # Configurar python313._pth para busqueda de modulos en Xbox UWP
-          $pthContent = "python313.zip`r`n.`r`nba_data/python`r`nimport site`r`n"
+          $pthContent = "python313.zip`r`n.`r`nba_data/python`r`nba_data/python-site-packages`r`nimport site`r`n"
           $pthContent | Set-Content -Path "staging\python313._pth" -Encoding ASCII
           Write-Host "Generado staging\python313._pth"
 
