@@ -5,6 +5,7 @@
 #include <winrt/Windows.Storage.h>
 #include <winrt/Windows.UI.Core.h>
 #include "xbox/xbox_logger.h"
+#include "xbox/xbox_console_renderer.h"
 #include <winrt/Windows.Gaming.Input.h>
 #include <winrt/Windows.Foundation.h>
 #include <winrt/Windows.Foundation.Collections.h>
@@ -82,6 +83,7 @@ namespace BombSquad {
         float  m_posX{0.0f};
         float  m_posY{0.0f};
         float  m_colorCycle{0.0f};
+        float  m_timeSec{0.0f};
 
         bool   m_ballisticaInited{false};
 
@@ -109,6 +111,7 @@ namespace BombSquad {
             if (m_window) {
                 InitANGLE(m_window);
                 InitGLResources();
+                XboxConsoleRenderer::Instance().InitGL();
             }
             m_appState = AppState::BLACK_SCREEN_LOADING;
             m_loadingFrames = 0;
@@ -190,33 +193,9 @@ namespace BombSquad {
         void RenderLoadingScreen(bool isError) {
             if (m_eglDisplay == EGL_NO_DISPLAY || m_eglSurface == EGL_NO_SURFACE) return;
 
-            if (isError) {
-                // Dark crimson background indicates error state
-                glClearColor(0.12f, 0.02f, 0.02f, 1.0f);
-            } else {
-                // Pure black background for loading screen
-                glClearColor(0.0f, 0.0f, 0.0f, 1.0f);
-            }
-            glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
-
-            glUseProgram(m_program);
-
-            m_angle += isError ? 0.015f : 0.05f;
-            glUniform1f(m_angleUniform, m_angle);
-            glUniform2f(m_offsetUniform, 0.0f, 0.0f);
-            glUniform1f(m_aspectUniform, 16.0f / 9.0f);
-
-            glBindBuffer(GL_ARRAY_BUFFER, m_vbo);
-            glEnableVertexAttribArray(m_posAttrib);
-            glVertexAttribPointer(m_posAttrib, 2, GL_FLOAT, GL_FALSE, 5 * sizeof(float), nullptr);
-
-            glEnableVertexAttribArray(m_colAttrib);
-            glVertexAttribPointer(m_colAttrib, 3, GL_FLOAT, GL_FALSE, 5 * sizeof(float), reinterpret_cast<const void*>(2 * sizeof(float)));
-
-            glDrawArrays(GL_TRIANGLE_FAN, 0, 26);
-
-            glDisableVertexAttribArray(m_posAttrib);
-            glDisableVertexAttribArray(m_colAttrib);
+            m_timeSec += 0.016f;
+            XboxConsoleRenderer::Instance().SetHalted(isError, m_errorMessage);
+            XboxConsoleRenderer::Instance().Render(16.0f / 9.0f, m_timeSec);
 
             eglSwapBuffers(m_eglDisplay, m_eglSurface);
         }
@@ -267,9 +246,14 @@ namespace BombSquad {
 
                                 ballistica::core::CoreConfig config;
                                 ballistica::MonolithicMain(config);
-                                BootLog("[App] ballistica::MonolithicMain finished successfully!");
-                                m_ballisticaInited = true;
-                                m_appState = AppState::GAME_RUNNING;
+                                if (XboxConsoleRenderer::Instance().IsHalted()) {
+                                    BootLog("[App] ballistica::MonolithicMain encountered fatal halt.");
+                                    m_appState = AppState::ERROR_HALTED;
+                                } else {
+                                    BootLog("[App] ballistica::MonolithicMain finished successfully!");
+                                    m_ballisticaInited = true;
+                                    m_appState = AppState::GAME_RUNNING;
+                                }
                             } catch (const std::exception& e) {
                                 BootLog("[App] FATAL EXCEPTION in MonolithicMain: %s", e.what());
                                 m_errorMessage = e.what();
@@ -286,6 +270,11 @@ namespace BombSquad {
                         }
 
                         case AppState::GAME_RUNNING: {
+                            if (XboxConsoleRenderer::Instance().IsHalted()) {
+                                m_appState = AppState::ERROR_HALTED;
+                                RenderLoadingScreen(true);
+                                break;
+                            }
 #if defined(BA_XBOX_BUILD)
                             if (m_ballisticaInited && ballistica::xbox::g_app_adapter_xbox) {
                                 ballistica::xbox::g_app_adapter_xbox->PollXboxGamepads();

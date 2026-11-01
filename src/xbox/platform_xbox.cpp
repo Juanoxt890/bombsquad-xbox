@@ -1,6 +1,7 @@
 // Released under the MIT License. See LICENSE for details.
 
 #include "platform_xbox.h"
+#include "xbox_console_renderer.h"
 
 #include <windows.h>
 #include <winsock2.h>
@@ -443,5 +444,20 @@ void PlatformXbox::GetTextBoundsAndWidth(const std::string& text, Rect* r, float
 }
 
 #endif  // BA_ENABLE_OS_FONT_RENDERING
+
+auto PlatformXbox::ReportFatalError(const std::string& message, bool in_top_level_exception_handler) -> bool {
+  BootLog("[FATAL ERROR] %s", message.c_str());
+  BombSquad::XboxConsoleRenderer::Instance().SetHalted(true, message);
+  return true;
+}
+
+auto PlatformXbox::HandleFatalError(bool exit_cleanly, bool in_top_level_exception_handler) -> bool {
+  BootLog("[PlatformXbox] Intercepted HandleFatalError - Halting safely on live on-screen console to prevent app closure.");
+  BombSquad::XboxConsoleRenderer::Instance().SetHalted(true, "Fatal Error encountered. Process held open on live console.");
+  if (!in_top_level_exception_handler) {
+    throw std::runtime_error("Fatal Error: " + BombSquad::XboxConsoleRenderer::Instance().GetHaltMessage());
+  }
+  return true;
+}
 
 }  // namespace ballistica::core

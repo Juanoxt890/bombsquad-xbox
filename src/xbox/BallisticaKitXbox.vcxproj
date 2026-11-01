@@ -216,6 +216,9 @@
     <ClInclude Include="platform_xbox.h" />
     <ClCompile Include="xbox_logger.cpp" />
     <ClInclude Include="xbox_logger.h" />
+    <ClCompile Include="xbox_console_renderer.cpp" />
+    <ClInclude Include="xbox_console_renderer.h" />
+    <ClInclude Include="font8x8_basic.h" />
     <ClCompile Include="..\main.cpp" />
     <ClCompile Include="..\..\submodules\ballistica\src\ballistica\base\app_adapter\app_adapter_vr.cc" />
     <ClInclude Include="..\..\submodules\ballistica\src\ballistica\base\app_adapter\app_adapter_vr.h" />

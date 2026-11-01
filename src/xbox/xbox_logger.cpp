@@ -88,6 +88,8 @@ void InitXboxLogger() {
     });
 }
 
+#include "xbox_console_renderer.h"
+
 void BootLog(const char* fmt, ...) {
     char buffer[2048];
     va_list args;
@@ -102,6 +104,8 @@ void BootLog(const char* fmt, ...) {
         fprintf(g_log_file, "%s\n", buffer);
         fflush(g_log_file);
     }
+
+    BombSquad::XboxConsoleRenderer::Instance().AddLogLine(buffer);
 }
 
 void CloseXboxLogger() {

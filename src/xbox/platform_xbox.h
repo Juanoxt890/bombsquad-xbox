@@ -52,6 +52,8 @@ class PlatformXbox : public Platform {
   auto SetSocketNonBlocking(int sd) -> bool override;
   auto GetLegacyPlatformName() -> std::string override;
   auto GetLegacySubplatformName() -> std::string override;
+  auto ReportFatalError(const std::string& message, bool in_top_level_exception_handler) -> bool override;
+  auto HandleFatalError(bool exit_cleanly, bool in_top_level_exception_handler) -> bool override;
 
 #if BA_ENABLE_OS_FONT_RENDERING
   void GetTextBoundsAndWidth(const std::string& text, Rect* r,
