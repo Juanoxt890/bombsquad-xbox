@@ -4,6 +4,7 @@
 #include <winrt/Windows.ApplicationModel.Activation.h>
 #include <winrt/Windows.Storage.h>
 #include <winrt/Windows.UI.Core.h>
+#include "xbox/xbox_logger.h"
 #include <winrt/Windows.Gaming.Input.h>
 #include <winrt/Windows.Foundation.h>
 #include <winrt/Windows.Foundation.Collections.h>
@@ -84,6 +85,7 @@ namespace BombSquad {
         }
 
         void SetWindow(CoreWindow const& window) {
+            BootLog("[App] SetWindow called");
             m_window = window;
             window.PointerCursor(CoreCursor(CoreCursorType::Arrow, 0));
             window.Closed({ this, &App::OnWindowClosed });
@@ -91,20 +93,24 @@ namespace BombSquad {
         }
 
         void Load(winrt::hstring const&) {
+            BootLog("[App] Load called");
 #if defined(BA_XBOX_BUILD)
             try {
+                BootLog("[App] Starting ballistica::MonolithicMain...");
                 ballistica::core::CoreConfig config;
                 ballistica::MonolithicMain(config);
+                BootLog("[App] ballistica::MonolithicMain completed successfully!");
                 m_ballisticaInited = true;
             } catch (const std::exception& e) {
-                OutputDebugStringA(("Ballistica init exception: " + std::string(e.what()) + "\n").c_str());
+                BootLog("[App] FATAL EXCEPTION in MonolithicMain: %s", e.what());
                 m_ballisticaInited = false;
             } catch (...) {
-                OutputDebugStringA("Ballistica init unknown exception\n");
+                BootLog("[App] FATAL UNKNOWN EXCEPTION in MonolithicMain");
                 m_ballisticaInited = false;
             }
 #endif
             if (!m_ballisticaInited && m_window) {
+                BootLog("[App] Fallback: initializing ANGLE directly");
                 InitANGLE(m_window);
                 InitGLResources();
             }
@@ -365,12 +371,21 @@ namespace BombSquad {
 } // namespace BombSquad
 
 int __stdcall wWinMain(HINSTANCE, HINSTANCE, PWSTR, int) {
+    InitXboxLogger();
+    BootLog("[Main] wWinMain entered");
     winrt::init_apartment(winrt::apartment_type::multi_threaded);
     try {
         auto packagePath = winrt::Windows::ApplicationModel::Package::Current().InstalledLocation().Path();
+        BootLog("[Main] Package installed path: %ls", packagePath.c_str());
         SetCurrentDirectoryW(packagePath.c_str());
-    } catch (...) {}
+        BootLog("[Main] SetCurrentDirectoryW succeeded");
+    } catch (...) {
+        BootLog("[Main] Failed to get InstalledLocation or set CWD");
+    }
+    BootLog("[Main] Calling CoreApplication::Run...");
     CoreApplication::Run(winrt::make<BombSquad::App>());
+    BootLog("[Main] CoreApplication::Run returned");
+    CloseXboxLogger();
     return 0;
 }
 

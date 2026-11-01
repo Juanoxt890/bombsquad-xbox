@@ -4,3 +4,4 @@ packages/
 *.msix
 *.cer
 *.pfx
+output_msix/

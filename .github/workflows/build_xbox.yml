@@ -68,8 +68,14 @@ jobs:
           .\.venv\Scripts\python -m efrotools.genwrapper pcommand batools.pcommandmain tools/pcommand
           .\.venv\Scripts\python tools/pcommand win_ci_install_prereqs
 
-          # Descargar Release library de Plus
-          .\.venv\Scripts\python -c "from efrotools.efrocache import get_target; from efro.terminal import Clr; get_target('build/prefab/lib/windows/Release_x64/BallisticaKitGenericPlus.lib', False, Clr)"
+          # Descargar Release library de Plus y Vorbis/Ogg DLLs
+          .\.venv\Scripts\python -c "from efrotools.efrocache import get_target; from efro.terminal import Clr; get_target('build/prefab/lib/windows/Release_x64/BallisticaKitGenericPlus.lib', False, Clr); get_target('build/assets/windows/x64/libvorbisfile.dll', False, Clr); get_target('build/assets/windows/x64/libvorbis.dll', False, Clr); get_target('build/assets/windows/x64/ogg.dll', False, Clr)"
+
+          # Copiar DLLs de audio vorbis y ogg a staging
+          Copy-Item build\assets\windows\x64\libvorbisfile.dll ..\..\staging\ -Force
+          Copy-Item build\assets\windows\x64\libvorbis.dll ..\..\staging\ -Force
+          Copy-Item build\assets\windows\x64\ogg.dll ..\..\staging\ -Force
+          Write-Host "Copiadas dependencias libvorbisfile.dll, libvorbis.dll y ogg.dll a staging"
 
           # Copiar scripts de Python de Ballistica (ba_data/python) a staging
           New-Item -ItemType Directory -Force -Path ..\..\staging\ba_data

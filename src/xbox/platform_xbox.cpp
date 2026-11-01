@@ -25,6 +25,7 @@
 #include "ballistica/shared/ballistica.h"
 #include "ballistica/shared/foundation/exception.h"
 #include "ballistica/shared/math/rect.h"
+#include "xbox_logger.h"
 
 namespace ballistica::core {
 
@@ -137,8 +138,8 @@ auto PlatformXbox::DoHasTouchScreen() -> bool {
 }
 
 void PlatformXbox::EmitPlatformLog(std::string_view name, LogLevel level, std::string_view msg) {
-  std::string formatted = "[" + std::string(name) + "] " + std::string(msg) + "\n";
-  OutputDebugStringA(formatted.c_str());
+  std::string formatted = "[" + std::string(name) + "] " + std::string(msg);
+  BootLog("%s", formatted.c_str());
 }
 
 void PlatformXbox::SetEnv(const std::string& name, const std::string& value) {
