@@ -102,8 +102,8 @@ void AppAdapterXbox::InitANGLE(winrt::Windows::UI::Core::CoreWindow const& windo
         EGL_NONE
     };
 
-    const EGLint contextAttributes[] = {
-        EGL_CONTEXT_CLIENT_VERSION, 2,
+    const EGLint contextAttributes3[] = {
+        EGL_CONTEXT_CLIENT_VERSION, 3,
         EGL_NONE
     };
 
@@ -131,7 +131,14 @@ void AppAdapterXbox::InitANGLE(winrt::Windows::UI::Core::CoreWindow const& windo
     EGLint numConfigs = 0;
     if (!eglChooseConfig(m_eglDisplay, configAttributes, &m_eglConfig, 1, &numConfigs) || numConfigs == 0) return;
 
-    m_eglContext = eglCreateContext(m_eglDisplay, m_eglConfig, EGL_NO_CONTEXT, contextAttributes);
+    m_eglContext = eglCreateContext(m_eglDisplay, m_eglConfig, EGL_NO_CONTEXT, contextAttributes3);
+    if (m_eglContext == EGL_NO_CONTEXT) {
+        const EGLint contextAttributes2[] = {
+            EGL_CONTEXT_CLIENT_VERSION, 2,
+            EGL_NONE
+        };
+        m_eglContext = eglCreateContext(m_eglDisplay, m_eglConfig, EGL_NO_CONTEXT, contextAttributes2);
+    }
     if (m_eglContext == EGL_NO_CONTEXT) return;
 
     winrt::Windows::Foundation::Collections::PropertySet surfaceProps;
@@ -159,13 +166,51 @@ void AppAdapterXbox::SwapBuffers() {
     }
 }
 
+void AppAdapterXbox::ProcessPendingCalls() {
+    std::vector<Runnable*> gcalls;
+    {
+        std::lock_guard<std::mutex> lock(m_graphicsCallsMutex);
+        if (!m_graphicsCalls.empty()) {
+            gcalls.swap(m_graphicsCalls);
+        }
+    }
+    for (auto* call : gcalls) {
+        call->RunAndLogErrors();
+        delete call;
+    }
+
+    std::vector<Runnable*> mcalls;
+    {
+        std::lock_guard<std::mutex> lock(m_mainCallsMutex);
+        if (!m_mainCalls.empty()) {
+            mcalls.swap(m_mainCalls);
+        }
+    }
+    for (auto* call : mcalls) {
+        call->RunAndLogErrors();
+        delete call;
+    }
+}
+
+static int s_renderedFrames = 0;
+
 auto AppAdapterXbox::DoFrame() -> bool {
     if (!IsInitialized()) return false;
+
+    // Process any pending graphics context calls (e.g. ApplySettings) before rendering
+    ProcessPendingCalls();
+
     try {
         if (base::g_base && base::g_base->graphics_server) {
-            if (base::g_base->graphics_server->TryRender()) {
-                SwapBuffers();
-                return true;
+            auto* gs = base::g_base->graphics_server;
+            if (gs->renderer_loaded()) {
+                if (gs->TryRender()) {
+                    SwapBuffers();
+                    if (s_renderedFrames++ == 0) {
+                        BootLog("[AppAdapterXbox] First native 3D game frame rendered on Xbox display!");
+                    }
+                    return true;
+                }
             }
         }
     } catch (const std::exception& e) {
@@ -200,33 +245,57 @@ void AppAdapterXbox::PollXboxGamepads() {
 }
 
 void AppAdapterXbox::ApplyGraphicsSettings(const base::GraphicsSettings* settings) {
-    auto* gs = base::g_base ? base::g_base->graphics_server : nullptr;
-    if (!gs) return;
+    try {
+        auto* gs = base::g_base ? base::g_base->graphics_server : nullptr;
+        if (!gs) return;
 
-    if (gs->renderer() && gs->renderer_loaded()) {
-        gs->UnloadRenderer();
-    }
-    if (!gs->renderer()) {
-        BootLog("[AppAdapterXbox] Creating RendererGL for Xbox Series ANGLE display");
-        gs->set_renderer(new base::RendererGL());
-    }
+        if (gs->renderer() && gs->renderer_loaded()) {
+            BootLog("[AppAdapterXbox] Unloading previous RendererGL");
+            gs->UnloadRenderer();
+        }
+        if (!gs->renderer()) {
+            BootLog("[AppAdapterXbox] Creating RendererGL for Xbox Series ANGLE display");
+            gs->set_renderer(new base::RendererGL());
+        }
 
-    if (settings) {
-        gs->set_graphics_quality_requested(settings->graphics_quality);
-        gs->set_texture_quality_requested(settings->texture_quality);
-    }
+        if (settings) {
+            gs->set_graphics_quality_requested(settings->graphics_quality);
+            gs->set_texture_quality_requested(settings->texture_quality);
+        }
 
-    BootLog("[AppAdapterXbox] Loading RendererGL shaders & buffers");
-    gs->LoadRenderer();
-    BootLog("[AppAdapterXbox] RendererGL loaded successfully!");
+        BootLog("[AppAdapterXbox] Loading RendererGL shaders & buffers (ES 3.0)...");
+        gs->LoadRenderer();
+        BootLog("[AppAdapterXbox] RendererGL loaded successfully! Ready to render.");
+    } catch (const std::exception& e) {
+        BootLog("[AppAdapterXbox] FATAL EXCEPTION in ApplyGraphicsSettings: %s", e.what());
+    } catch (...) {
+        BootLog("[AppAdapterXbox] FATAL UNKNOWN EXCEPTION in ApplyGraphicsSettings");
+    }
 }
 
 auto AppAdapterXbox::GetGraphicsClientContext() -> base::GraphicsClientContext* {
+    BootLog("[AppAdapterXbox] Providing GraphicsClientContext to Ballistica");
     return new base::GraphicsClientContext();
+}
+
+void AppAdapterXbox::DoPushGraphicsContextRunnable(Runnable* runnable) {
+    if (!runnable) return;
+    if (core::g_core && core::g_core->InMainThread()) {
+        runnable->RunAndLogErrors();
+        delete runnable;
+        return;
+    }
+    std::lock_guard<std::mutex> lock(m_graphicsCallsMutex);
+    m_graphicsCalls.push_back(runnable);
 }
 
 void AppAdapterXbox::DoPushMainThreadRunnable(Runnable* runnable) {
     if (!runnable) return;
+    if (core::g_core && core::g_core->InMainThread()) {
+        runnable->RunAndLogErrors();
+        delete runnable;
+        return;
+    }
     if (m_dispatcher) {
         try {
             m_dispatcher.RunAsync(winrt::Windows::UI::Core::CoreDispatcherPriority::Normal, [runnable]() {
@@ -236,8 +305,8 @@ void AppAdapterXbox::DoPushMainThreadRunnable(Runnable* runnable) {
             return;
         } catch (...) {}
     }
-    runnable->RunAndLogErrors();
-    delete runnable;
+    std::lock_guard<std::mutex> lock(m_mainCallsMutex);
+    m_mainCalls.push_back(runnable);
 }
 
 } // namespace ballistica::xbox

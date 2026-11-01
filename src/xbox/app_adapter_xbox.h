@@ -52,6 +52,9 @@ public:
     void ApplyGraphicsSettings(const base::GraphicsSettings* settings) override;
     auto GetGraphicsClientContext() -> base::GraphicsClientContext* override;
     void DoPushMainThreadRunnable(Runnable* runnable) override;
+    void DoPushGraphicsContextRunnable(Runnable* runnable) override;
+
+    void ProcessPendingCalls();
 
     bool IsInitialized() const { return m_eglSurface != EGL_NO_SURFACE; }
     float GetWidth() const { return m_width; }
@@ -68,6 +71,11 @@ private:
     bool  m_ownsEgl{true};
 
     winrt::Windows::UI::Core::CoreDispatcher m_dispatcher{nullptr};
+
+    std::vector<Runnable*> m_graphicsCalls;
+    std::mutex m_graphicsCallsMutex;
+    std::vector<Runnable*> m_mainCalls;
+    std::mutex m_mainCallsMutex;
 };
 
 extern AppAdapterXbox* g_app_adapter_xbox;

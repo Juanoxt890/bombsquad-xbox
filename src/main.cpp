@@ -332,8 +332,8 @@ namespace BombSquad {
                 EGL_NONE
             };
 
-            const EGLint contextAttributes[] = {
-                EGL_CONTEXT_CLIENT_VERSION, 2,
+            const EGLint contextAttributes3[] = {
+                EGL_CONTEXT_CLIENT_VERSION, 3,
                 EGL_NONE
             };
 
@@ -361,7 +361,14 @@ namespace BombSquad {
             EGLint numConfigs = 0;
             if (!eglChooseConfig(m_eglDisplay, configAttributes, &m_eglConfig, 1, &numConfigs) || numConfigs == 0) return;
 
-            m_eglContext = eglCreateContext(m_eglDisplay, m_eglConfig, EGL_NO_CONTEXT, contextAttributes);
+            m_eglContext = eglCreateContext(m_eglDisplay, m_eglConfig, EGL_NO_CONTEXT, contextAttributes3);
+            if (m_eglContext == EGL_NO_CONTEXT) {
+                const EGLint contextAttributes2[] = {
+                    EGL_CONTEXT_CLIENT_VERSION, 2,
+                    EGL_NONE
+                };
+                m_eglContext = eglCreateContext(m_eglDisplay, m_eglConfig, EGL_NO_CONTEXT, contextAttributes2);
+            }
             if (m_eglContext == EGL_NO_CONTEXT) return;
 
             PropertySet surfaceProps;
