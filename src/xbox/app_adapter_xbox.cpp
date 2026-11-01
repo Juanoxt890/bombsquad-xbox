@@ -3,6 +3,7 @@
 #include <cmath>
 #include <winrt/Windows.Storage.h>
 #include <winrt/Windows.Foundation.Collections.h>
+#include "ballistica/core/core.h"
 #include "ballistica/base/base.h"
 #include "ballistica/base/input/input.h"
 #include "ballistica/base/graphics/graphics_server.h"
