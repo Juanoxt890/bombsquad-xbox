@@ -131,7 +131,17 @@ jobs:
           foreach ($targetFile in $xamlCommonTargets) {
             if (Test-Path $targetFile) {
               Write-Host "Aplicando ContinueOnError en: $targetFile"
-              (Get-Content $targetFile) -replace '<CompileXaml', '<CompileXaml ContinueOnError="WarnAndContinue"' | Set-Content $targetFile
+              (Get-Content $targetFile) | ForEach-Object {
+                if ($_ -match '<CompileXaml') {
+                  if ($_ -match 'ContinueOnError="[^"]*"') {
+                    $_ -replace 'ContinueOnError="[^"]*"', 'ContinueOnError="WarnAndContinue"'
+                  } else {
+                    $_ -replace '<CompileXaml', '<CompileXaml ContinueOnError="WarnAndContinue"'
+                  }
+                } else {
+                  $_
+                }
+              } | Set-Content $targetFile
             }
           }
 
