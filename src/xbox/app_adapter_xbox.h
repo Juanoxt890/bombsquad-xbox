@@ -43,7 +43,7 @@ public:
     static void SetSharedEGL(EGLDisplay display, EGLContext context, EGLSurface surface, EGLConfig config, float width, float height);
     void SwapBuffers();
     void PollXboxGamepads();
-    void DoFrame();
+    auto DoFrame() -> bool;
 
     // AppAdapter overrides
     auto ManagesMainThreadEventLoop() const -> bool override { return false; }

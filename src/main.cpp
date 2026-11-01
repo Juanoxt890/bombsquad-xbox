@@ -278,9 +278,13 @@ namespace BombSquad {
 #if defined(BA_XBOX_BUILD)
                             if (m_ballisticaInited && ballistica::xbox::g_app_adapter_xbox) {
                                 ballistica::xbox::g_app_adapter_xbox->PollXboxGamepads();
-                                ballistica::xbox::g_app_adapter_xbox->DoFrame();
+                                bool rendered = ballistica::xbox::g_app_adapter_xbox->DoFrame();
+                                if (!rendered) {
+                                    // Game is still booting Python/audio/assets; keep live console animated!
+                                    RenderLoadingScreen(false);
+                                }
                             } else {
-                                UpdateAndRender();
+                                RenderLoadingScreen(false);
                             }
 #else
                             UpdateAndRender();

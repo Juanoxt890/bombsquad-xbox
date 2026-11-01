@@ -159,13 +159,21 @@ void AppAdapterXbox::SwapBuffers() {
     }
 }
 
-void AppAdapterXbox::DoFrame() {
-    if (!IsInitialized()) return;
-    if (base::g_base && base::g_base->graphics_server) {
-        if (base::g_base->graphics_server->TryRender()) {
-            SwapBuffers();
+auto AppAdapterXbox::DoFrame() -> bool {
+    if (!IsInitialized()) return false;
+    try {
+        if (base::g_base && base::g_base->graphics_server) {
+            if (base::g_base->graphics_server->TryRender()) {
+                SwapBuffers();
+                return true;
+            }
         }
+    } catch (const std::exception& e) {
+        BootLog("[DoFrame] Exception: %s", e.what());
+    } catch (...) {
+        BootLog("[DoFrame] Unknown exception");
     }
+    return false;
 }
 
 void AppAdapterXbox::OnScreenSizeChange() {
