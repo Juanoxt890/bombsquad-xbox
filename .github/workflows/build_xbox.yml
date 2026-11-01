@@ -140,14 +140,37 @@ jobs:
             Write-Host "Verificando si los archivos .obj de Ballistica estan disponibles para enlazado directo..."
             $objFiles = Get-ChildItem -Path "submodules\ballistica\build\windows\obj\BallisticaKitXbox\Release_x64" -Filter "*.obj" -Recurse -ErrorAction SilentlyContinue
             if ($objFiles -and $objFiles.Count -gt 50) {
-              Write-Host "Encontrados $($objFiles.Count) archivos .obj compilados de Ballistica. Enlazando directamente con link.exe..."
-              $objPaths = $objFiles.FullName
-              & link.exe /nologo /APPCONTAINER /SUBSYSTEM:WINDOWS /DEBUG /OPT:REF /OPT:ICF /MACHINE:X64 `
-                /LIBPATH:"submodules\ballistica\src\external\windows\lib\x64" `
-                /LIBPATH:"packages\ANGLE.WindowsStore.2.1.13\bin\UAP\x64" `
-                WindowsApp.lib d3d11.lib dxgi.lib libEGL.lib libGLESv2.lib OpenAL32.lib python313.lib libogg.lib libvorbis.lib libvorbisfile.lib `
-                $objPaths `
-                /out:staging\BallisticaKitXbox.exe
+              Write-Host "Encontrados $($objFiles.Count) archivos .obj compilados de Ballistica. Generando link_objects.rsp..."
+              $rspLines = @()
+              $rspLines += "/NOLOGO"
+              $rspLines += "/APPCONTAINER"
+              $rspLines += "/SUBSYSTEM:WINDOWS"
+              $rspLines += "/MACHINE:X64"
+              $rspLines += "/DEBUG"
+              $rspLines += "/OPT:REF"
+              $rspLines += "/OPT:ICF"
+              $rspLines += "/LIBPATH:`"submodules\ballistica\src\external\windows\lib\x64`""
+              $rspLines += "/LIBPATH:`"packages\ANGLE.WindowsStore.2.1.13\bin\UAP\x64`""
+              $rspLines += "WindowsApp.lib"
+              $rspLines += "d3d11.lib"
+              $rspLines += "dxgi.lib"
+              $rspLines += "libEGL.lib"
+              $rspLines += "libGLESv2.lib"
+              $rspLines += "OpenAL32.lib"
+              $rspLines += "python313.lib"
+              $rspLines += "libogg.lib"
+              $rspLines += "libvorbis.lib"
+              $rspLines += "libvorbisfile.lib"
+              $rspLines += "/OUT:`"staging\BallisticaKitXbox.exe`""
+              foreach ($obj in $objFiles) {
+                $rspLines += "`"$($obj.FullName)`""
+              }
+              $rspLines | Set-Content -Path "link_objects.rsp" -Encoding ASCII
+              Write-Host "Enlazando con link.exe @link_objects.rsp..."
+              & link.exe "@link_objects.rsp"
+              if ($LASTEXITCODE -ne 0) {
+                Write-Warning "link.exe finalizo con exit code $LASTEXITCODE"
+              }
             }
           }
 
