@@ -4,6 +4,7 @@
 #include <winrt/Windows.ApplicationModel.Activation.h>
 #include <winrt/Windows.Storage.h>
 #include <winrt/Windows.UI.Core.h>
+#include <winrt/Windows.UI.ViewManagement.h>
 #include "xbox/xbox_logger.h"
 #include "xbox/xbox_console_renderer.h"
 #include <winrt/Windows.Gaming.Input.h>
@@ -116,6 +117,24 @@ namespace BombSquad {
             window.PointerCursor(CoreCursor(CoreCursorType::Arrow, 0));
             window.Closed({ this, &App::OnWindowClosed });
             window.VisibilityChanged({ this, &App::OnVisibilityChanged });
+
+            // Intercept Xbox system back navigation (Gamepad B button)
+            // If unhandled, Windows UWP will suspend or terminate the app to return to Dashboard!
+            try {
+                auto nav = winrt::Windows::UI::Core::SystemNavigationManager::GetForCurrentView();
+                nav.BackRequested([](winrt::Windows::Foundation::IInspectable const&, winrt::Windows::UI::Core::BackRequestedEventArgs const& args) {
+                    BootLog("[App] Intercepted SystemNavigationManager::BackRequested (Gamepad B / Back) - Handled to prevent app suspension");
+                    args.Handled(true);
+                });
+            } catch (...) {
+                BootLog("[App] Warning: Failed to hook SystemNavigationManager::BackRequested");
+            }
+
+            // Force true full-screen bounds without TV overscan margins
+            try {
+                auto view = winrt::Windows::UI::ViewManagement::ApplicationView::GetForCurrentView();
+                view.SetDesiredBoundsMode(winrt::Windows::UI::ViewManagement::ApplicationViewBoundsMode::UseCoreWindow);
+            } catch (...) {}
         }
 
         void Load(winrt::hstring const&) {
