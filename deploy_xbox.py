@@ -46,7 +46,7 @@ with opener.open(req_pkgs) as r:
 
 time.sleep(3)
 
-print("[3/5] Uploading and deploying BombSquad_Xbox_x64.msix (v1.9.6.0)...")
+print("[3/5] Uploading and deploying BombSquad_Xbox_x64.msix (v1.9.5.0)...")
 msix_path = "output_msix/BombSquad_Xbox_x64.msix"
 dep_path = "output_msix/dependencies/Microsoft.VCLibs.x64.14.00.appx"
 
