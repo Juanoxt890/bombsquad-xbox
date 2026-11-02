@@ -96,6 +96,18 @@ namespace BombSquad {
 
         void Initialize(CoreApplicationView const& applicationView) {
             applicationView.Activated({ this, &App::OnActivated });
+            CoreApplication::Suspending({ this, &App::OnSuspending });
+            CoreApplication::Resuming({ this, &App::OnResuming });
+        }
+
+        void OnSuspending(IInspectable const&, winrt::Windows::ApplicationModel::SuspendingEventArgs const& args) {
+            auto deferral = args.SuspendingOperation().GetDeferral();
+            BootLog("[App] CoreApplication::Suspending received");
+            deferral.Complete();
+        }
+
+        void OnResuming(IInspectable const&, IInspectable const&) {
+            BootLog("[App] CoreApplication::Resuming received");
         }
 
         void SetWindow(CoreWindow const& window) {
@@ -279,7 +291,7 @@ namespace BombSquad {
                             if (m_ballisticaInited && ballistica::xbox::g_app_adapter_xbox) {
                                 ballistica::xbox::g_app_adapter_xbox->PollXboxGamepads();
                                 bool rendered = ballistica::xbox::g_app_adapter_xbox->DoFrame();
-                                if (!rendered) {
+                                if (!rendered && !ballistica::xbox::g_app_adapter_xbox->HasRenderedGameFrame()) {
                                     // Game is still booting Python/audio/assets; keep live console animated!
                                     RenderLoadingScreen(false);
                                 }

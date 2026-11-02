@@ -273,6 +273,11 @@ void XboxConsoleRenderer::Render(float screenAspect, float timeSec) {
         glDisableVertexAttribArray(m_posAttrib);
         glDisableVertexAttribArray(m_texAttrib);
         glDisableVertexAttribArray(m_colAttrib);
+
+        // Reset OpenGL ES states cleanly for Ballistica
+        glBindBuffer(GL_ARRAY_BUFFER, 0);
+        glBindTexture(GL_TEXTURE_2D, 0);
+        glUseProgram(0);
     }
 }
 

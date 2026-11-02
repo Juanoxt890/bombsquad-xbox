@@ -9,7 +9,7 @@
   <Identity
     Name="BombSquad.Xbox"
     Publisher="CN=BombSquadCommunity"
-    Version="1.9.0.0"
+    Version="1.9.1.0"
     ProcessorArchitecture="x64" />
 
   <mp:PhoneIdentity PhoneProductId="4f7e02b7-8854-4a27-a02b-a78b5ce53d9e" PhonePublisherId="00000000-0000-0000-0000-000000000000"/>

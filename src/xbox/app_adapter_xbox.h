@@ -62,6 +62,7 @@ public:
 
     void ProcessPendingCalls();
 
+    bool HasRenderedGameFrame() const;
     bool IsInitialized() const { return m_eglSurface != EGL_NO_SURFACE; }
     float GetWidth() const { return m_width; }
     float GetHeight() const { return m_height; }

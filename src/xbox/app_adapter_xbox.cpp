@@ -213,6 +213,10 @@ void AppAdapterXbox::ProcessPendingCalls() {
 
 static int s_renderedFrames = 0;
 
+bool AppAdapterXbox::HasRenderedGameFrame() const {
+    return s_renderedFrames > 0;
+}
+
 auto AppAdapterXbox::DoFrame() -> bool {
     if (!IsInitialized()) return false;
 
@@ -223,6 +227,11 @@ auto AppAdapterXbox::DoFrame() -> bool {
         if (base::g_base && base::g_base->graphics_server) {
             auto* gs = base::g_base->graphics_server;
             if (gs->renderer_loaded()) {
+                static int s_pollCount = 0;
+                if (++s_pollCount % 180 == 1) {
+                    BootLog("[AppAdapterXbox] DoFrame #%d: hold=%d, frames=%d",
+                            s_pollCount, gs->render_hold(), s_renderedFrames);
+                }
                 if (gs->TryRender()) {
                     SwapBuffers();
                     if (s_renderedFrames++ == 0) {

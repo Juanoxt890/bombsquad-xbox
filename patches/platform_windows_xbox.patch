@@ -1,3 +1,37 @@
+diff --git a/src/ballistica/base/graphics/graphics_server.cc b/src/ballistica/base/graphics/graphics_server.cc
+index f7bbb11ec..edc065520 100644
+--- a/src/ballistica/base/graphics/graphics_server.cc
++++ b/src/ballistica/base/graphics/graphics_server.cc
+@@ -182,7 +182,12 @@ auto GraphicsServer::WaitForRenderFrameDef_() -> FrameDef* {
+ 
+     // If there's no frame_def for us, sleep for a bit and wait for it.
+     millisecs_t t = g_core->AppTimeMillisecs() - start_time;
+-    if (t >= 1000) {
++#if defined(BA_XBOX_BUILD)
++    constexpr millisecs_t kMaxWait = 2;
++#else
++    constexpr millisecs_t kMaxWait = 1000;
++#endif
++    if (t >= kMaxWait) {
+       if (g_buildconfig.debug_build()) {
+         g_core->logging->Log(
+             LogName::kBaGraphics, LogLevel::kWarning,
+diff --git a/src/ballistica/base/graphics/graphics_server.h b/src/ballistica/base/graphics/graphics_server.h
+index 08f21c4ff..a42ec42bb 100644
+--- a/src/ballistica/base/graphics/graphics_server.h
++++ b/src/ballistica/base/graphics/graphics_server.h
+@@ -48,9 +48,9 @@ class GraphicsServer {
+ 
+   /// Return whether the current renderer is loaded.
+   auto renderer_loaded() const {
+-    assert(renderer_);
+-    return renderer_loaded_;
++    return renderer_ != nullptr && renderer_loaded_;
+   }
++  auto render_hold() const { return render_hold_; }
+ 
+   void ApplySettings(const GraphicsSettings* settings);
+ 
 diff --git a/src/ballistica/core/platform/platform.cc b/src/ballistica/core/platform/platform.cc
 index 693b7f75e..ae838e735 100644
 --- a/src/ballistica/core/platform/platform.cc
