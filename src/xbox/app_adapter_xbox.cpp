@@ -418,7 +418,7 @@ void AppAdapterXbox::ApplyGraphicsSettings(const base::GraphicsSettings* setting
             gs->set_graphics_quality_requested(settings->graphics_quality);
             gs->set_texture_quality_requested(settings->texture_quality);
             if (m_eglDisplay != EGL_NO_DISPLAY) {
-                auto* xsettings = dynamic_cast<const GraphicsSettingsXbox*>(settings);
+                auto* xsettings = static_cast<const GraphicsSettingsXbox*>(settings);
                 bool vsyncOff = xsettings ? (xsettings->vsync == base::VSyncRequest::kNever) : true;
                 if (vsyncOff) {
                     BootLog("[AppAdapterXbox] VSync disabled (eglSwapInterval 0) - Unlocked FPS");
