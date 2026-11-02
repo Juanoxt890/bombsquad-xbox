@@ -251,18 +251,19 @@ auto AppAdapterXbox::DoFrame() -> bool {
 }
 
 void AppAdapterXbox::OnScreenSizeChange() {
-    try {
-        auto window = winrt::Windows::UI::Core::CoreWindow::GetForCurrentThread();
-        if (window) {
-            auto bounds = window.Bounds();
-            m_width = bounds.Width;
-            m_height = bounds.Height;
+    if (m_eglDisplay != EGL_NO_DISPLAY && m_eglSurface != EGL_NO_SURFACE) {
+        EGLint sw = 0, sh = 0;
+        eglQuerySurface(m_eglDisplay, m_eglSurface, EGL_WIDTH, &sw);
+        eglQuerySurface(m_eglDisplay, m_eglSurface, EGL_HEIGHT, &sh);
+        if (sw > 0 && sh > 0) {
+            m_width = static_cast<float>(sw);
+            m_height = static_cast<float>(sh);
         }
-    } catch (...) {}
+    }
 
     if (base::g_base && base::g_base->logic && base::g_base->logic->event_loop()) {
-        float w = (m_width > 0.0f) ? m_width : 1920.0f;
-        float h = (m_height > 0.0f) ? m_height : 1080.0f;
+        float w = (m_width > 0.0f) ? m_width : 3840.0f;
+        float h = (m_height > 0.0f) ? m_height : 2160.0f;
         base::g_base->logic->event_loop()->PushCall([w, h] {
             if (base::g_base && base::g_base->graphics) {
                 base::g_base->graphics->SetScreenResolution(w, h);
@@ -272,11 +273,9 @@ void AppAdapterXbox::OnScreenSizeChange() {
 }
 
 auto AppAdapterXbox::GetGraphicsSettings() -> base::GraphicsSettings* {
+    // Base constructor automatically fills resolution (pixel width/height)
+    // and resolution_virtual (virtual 1280x720 base units) correctly!
     auto* s = new GraphicsSettingsXbox();
-    float w = (m_width > 0.0f) ? m_width : 3840.0f;
-    float h = (m_height > 0.0f) ? m_height : 2160.0f;
-    s->resolution = Vector2f(w, h);
-    s->resolution_virtual = Vector2f(w, h);
     if (base::g_base && base::g_base->graphics) {
         try {
             s->vsync = base::g_base->graphics->VSyncFromAppConfig();
@@ -419,9 +418,9 @@ void AppAdapterXbox::ApplyGraphicsSettings(const base::GraphicsSettings* setting
             gs->set_texture_quality_requested(settings->texture_quality);
             if (m_eglDisplay != EGL_NO_DISPLAY) {
                 auto* xsettings = static_cast<const GraphicsSettingsXbox*>(settings);
-                bool vsyncOff = xsettings ? (xsettings->vsync == base::VSyncRequest::kNever) : true;
-                if (vsyncOff) {
-                    BootLog("[AppAdapterXbox] VSync disabled (eglSwapInterval 0) - Unlocked FPS");
+                bool vsyncOn = xsettings ? (xsettings->vsync == base::VSyncRequest::kAlways) : false;
+                if (!vsyncOn) {
+                    BootLog("[AppAdapterXbox] VSync disabled (eglSwapInterval 0) - Unlocked 120+ FPS");
                     eglSwapInterval(m_eglDisplay, 0);
                 } else {
                     BootLog("[AppAdapterXbox] VSync enabled (eglSwapInterval 1)");
