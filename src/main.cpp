@@ -273,7 +273,15 @@ namespace BombSquad {
                                 BootLog("[App] Launching ballistica::MonolithicMain...");
                                 RenderLoadingScreen(false);
                                 auto bounds = window.Bounds();
-                                ballistica::xbox::AppAdapterXbox::SetSharedEGL(m_eglDisplay, m_eglContext, m_eglSurface, m_eglConfig, bounds.Width, bounds.Height);
+                                EGLint surfaceWidth = 0, surfaceHeight = 0;
+                                if (m_eglDisplay != EGL_NO_DISPLAY && m_eglSurface != EGL_NO_SURFACE) {
+                                    eglQuerySurface(m_eglDisplay, m_eglSurface, EGL_WIDTH, &surfaceWidth);
+                                    eglQuerySurface(m_eglDisplay, m_eglSurface, EGL_HEIGHT, &surfaceHeight);
+                                }
+                                float w = (surfaceWidth > 0) ? static_cast<float>(surfaceWidth) : bounds.Width;
+                                float h = (surfaceHeight > 0) ? static_cast<float>(surfaceHeight) : bounds.Height;
+                                BootLog("[App] Passing display dimensions %.0fx%.0f to Ballistica", w, h);
+                                ballistica::xbox::AppAdapterXbox::SetSharedEGL(m_eglDisplay, m_eglContext, m_eglSurface, m_eglConfig, w, h);
 
                                 ballistica::core::CoreConfig config;
                                 ballistica::MonolithicMain(config);
@@ -405,10 +413,22 @@ namespace BombSquad {
             PropertySet surfaceProps;
             surfaceProps.Insert(winrt::hstring(EGLNativeWindowTypeProperty), window);
 
+            // Configure native 4K UHD surface (3840x2160) for Xbox Series X
+            try {
+                winrt::Windows::Foundation::Size renderSize{ 3840.0f, 2160.0f };
+                surfaceProps.Insert(winrt::hstring(L"EGLRenderSurfaceSizeProperty"), winrt::box_value(renderSize));
+                BootLog("[App] Configured ANGLE for native 4K UHD (3840x2160)");
+            } catch (...) {
+                BootLog("[App] Warning: Failed to set 4K render surface size property, falling back to window bounds");
+            }
+
             m_eglSurface = eglCreateWindowSurface(m_eglDisplay, m_eglConfig, reinterpret_cast<EGLNativeWindowType>(winrt::get_abi(surfaceProps)), nullptr);
             if (m_eglSurface == EGL_NO_SURFACE) return;
 
             eglMakeCurrent(m_eglDisplay, m_eglSurface, m_eglSurface, m_eglContext);
+
+            // Default swap interval to 0 to unlock high refresh rates (120+ FPS)
+            eglSwapInterval(m_eglDisplay, 0);
         }
 
         void InitGLResources() {

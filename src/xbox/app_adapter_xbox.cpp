@@ -409,6 +409,15 @@ void AppAdapterXbox::ApplyGraphicsSettings(const base::GraphicsSettings* setting
         if (settings) {
             gs->set_graphics_quality_requested(settings->graphics_quality);
             gs->set_texture_quality_requested(settings->texture_quality);
+            if (m_eglDisplay != EGL_NO_DISPLAY) {
+                if (settings->vsync == base::VSyncRequest::kNever) {
+                    BootLog("[AppAdapterXbox] VSync disabled via AppConfig (eglSwapInterval 0) - Unlocked FPS");
+                    eglSwapInterval(m_eglDisplay, 0);
+                } else {
+                    BootLog("[AppAdapterXbox] VSync enabled via AppConfig (eglSwapInterval 1)");
+                    eglSwapInterval(m_eglDisplay, 1);
+                }
+            }
         }
 
         BootLog("[AppAdapterXbox] Loading RendererGL shaders & buffers (ES 3.0)...");
@@ -458,6 +467,25 @@ void AppAdapterXbox::DoPushMainThreadRunnable(Runnable* runnable) {
     }
     std::lock_guard<std::mutex> lock(m_mainCallsMutex);
     m_mainCalls.push_back(runnable);
+}
+
+void AppAdapterXbox::DoBackQuit() {
+    // In Xbox UWP, pressing back at root menu should never crash the app
+    BootLog("[AppAdapterXbox] DoBackQuit received at root menu - ignoring gracefully");
+}
+
+void AppAdapterXbox::DoSoftQuit() {
+    BootLog("[AppAdapterXbox] DoSoftQuit received - exiting app gracefully");
+    try {
+        winrt::Windows::ApplicationModel::Core::CoreApplication::Exit();
+    } catch (...) {}
+}
+
+void AppAdapterXbox::TerminateApp() {
+    BootLog("[AppAdapterXbox] TerminateApp received - exiting app gracefully");
+    try {
+        winrt::Windows::ApplicationModel::Core::CoreApplication::Exit();
+    } catch (...) {}
 }
 
 } // namespace ballistica::xbox

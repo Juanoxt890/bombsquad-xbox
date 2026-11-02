@@ -60,6 +60,10 @@ public:
     void DoPushMainThreadRunnable(Runnable* runnable) override;
     void DoPushGraphicsContextRunnable(Runnable* runnable) override;
 
+    void DoBackQuit() override;
+    void DoSoftQuit() override;
+    void TerminateApp() override;
+
     void ProcessPendingCalls();
 
     bool HasRenderedGameFrame() const;
