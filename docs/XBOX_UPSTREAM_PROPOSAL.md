@@ -1,6 +1,6 @@
 # Native Xbox (UWP) Port Proposal for BallisticaKit
 
-**Author:** Juan Esteban (@Juanoxt890) & Community  
+**Author:** Juan Carlos Callejas Alamilla (@Juanoxt890) & Community  
 **Target Engine:** BallisticaKit `v1.7.63+` (BombSquad)  
 **Target Hardware:** Xbox Series X, Xbox Series S (and Xbox One family via UWP Dev Mode / Retail)  
 **Status:** **100% Functional, Tested & Verified on Real Xbox Series X Hardware**  
@@ -110,4 +110,4 @@ To incorporate this cleanly into the official BallisticaKit repository:
 
 ## 5. Contact & Collaboration
 
-This work has been developed and verified by **Juan Esteban** (@Juanoxt890). All code, build scripts, and deployment tooling are open source under the MIT License and ready for upstream review or cherry-picking.
+This work has been developed and verified by **Juan Carlos Callejas Alamilla** (@Juanoxt890). All code, build scripts, and deployment tooling are open source under the MIT License and ready for upstream review or cherry-picking.
