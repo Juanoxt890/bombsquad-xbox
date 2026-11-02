@@ -31,12 +31,18 @@
 
 #include <unordered_map>
 #include "ballistica/base/app_adapter/app_adapter.h"
+#include "ballistica/base/graphics/support/graphics_settings.h"
 
 namespace ballistica::base {
 class JoystickInput;
 }
 
 namespace ballistica::xbox {
+
+struct GraphicsSettingsXbox : public base::GraphicsSettings {
+    base::VSyncRequest vsync{base::VSyncRequest::kNever};
+    int max_fps{0};
+};
 
 class AppAdapterXbox : public base::AppAdapter {
 public:

@@ -272,11 +272,18 @@ void AppAdapterXbox::OnScreenSizeChange() {
 }
 
 auto AppAdapterXbox::GetGraphicsSettings() -> base::GraphicsSettings* {
-    auto* s = new base::GraphicsSettings();
-    float w = (m_width > 0.0f) ? m_width : 1920.0f;
-    float h = (m_height > 0.0f) ? m_height : 1080.0f;
+    auto* s = new GraphicsSettingsXbox();
+    float w = (m_width > 0.0f) ? m_width : 3840.0f;
+    float h = (m_height > 0.0f) ? m_height : 2160.0f;
     s->resolution = Vector2f(w, h);
     s->resolution_virtual = Vector2f(w, h);
+    if (base::g_base && base::g_base->graphics) {
+        try {
+            s->vsync = base::g_base->graphics->VSyncFromAppConfig();
+        } catch (...) {
+            s->vsync = base::VSyncRequest::kNever;
+        }
+    }
     return s;
 }
 
@@ -411,15 +418,13 @@ void AppAdapterXbox::ApplyGraphicsSettings(const base::GraphicsSettings* setting
             gs->set_graphics_quality_requested(settings->graphics_quality);
             gs->set_texture_quality_requested(settings->texture_quality);
             if (m_eglDisplay != EGL_NO_DISPLAY) {
-                bool vsyncOff = false;
-                if (base::g_base && base::g_base->graphics) {
-                    vsyncOff = (base::g_base->graphics->VSyncFromAppConfig() == base::VSyncRequest::kNever);
-                }
+                auto* xsettings = dynamic_cast<const GraphicsSettingsXbox*>(settings);
+                bool vsyncOff = xsettings ? (xsettings->vsync == base::VSyncRequest::kNever) : true;
                 if (vsyncOff) {
-                    BootLog("[AppAdapterXbox] VSync disabled via AppConfig (eglSwapInterval 0) - Unlocked FPS");
+                    BootLog("[AppAdapterXbox] VSync disabled (eglSwapInterval 0) - Unlocked FPS");
                     eglSwapInterval(m_eglDisplay, 0);
                 } else {
-                    BootLog("[AppAdapterXbox] VSync enabled via AppConfig (eglSwapInterval 1)");
+                    BootLog("[AppAdapterXbox] VSync enabled (eglSwapInterval 1)");
                     eglSwapInterval(m_eglDisplay, 1);
                 }
             }
