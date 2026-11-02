@@ -3,6 +3,7 @@
 #include <cmath>
 #include <winrt/Windows.Storage.h>
 #include <winrt/Windows.Foundation.Collections.h>
+#include <winrt/Windows.ApplicationModel.Core.h>
 #include "ballistica/shared/foundation/event_loop.h"
 #include "ballistica/core/core.h"
 #include "ballistica/core/platform/support/min_sdl.h"
@@ -410,7 +411,11 @@ void AppAdapterXbox::ApplyGraphicsSettings(const base::GraphicsSettings* setting
             gs->set_graphics_quality_requested(settings->graphics_quality);
             gs->set_texture_quality_requested(settings->texture_quality);
             if (m_eglDisplay != EGL_NO_DISPLAY) {
-                if (settings->vsync == base::VSyncRequest::kNever) {
+                bool vsyncOff = false;
+                if (base::g_base && base::g_base->graphics) {
+                    vsyncOff = (base::g_base->graphics->VSyncFromAppConfig() == base::VSyncRequest::kNever);
+                }
+                if (vsyncOff) {
                     BootLog("[AppAdapterXbox] VSync disabled via AppConfig (eglSwapInterval 0) - Unlocked FPS");
                     eglSwapInterval(m_eglDisplay, 0);
                 } else {
