@@ -1,5 +1,9 @@
 # 💣 BombSquad (Native Xbox Series S / X Port)
 
+> **English summary:** A native, high-performance port of the open-source game **BombSquad** (BallisticaKit) to **Xbox Series X|S**, built as a UWP app for Xbox Developer Mode. It renders at native **4K UHD** with an unlocked framerate (**500+ FPS** in Game Mode) via Google ANGLE (OpenGL ES 3.0 over Direct3D 11), supports up to **8 Xbox controllers** through `Windows.Gaming.Input`, spatial audio via OpenAL Soft, and an embedded **CPython 3.13** runtime for scripts and mods. Builds are fully automated with GitHub Actions, producing a signed `.msix` package, and deployment to a console is scripted (`deploy_xbox.py`). Verified on real Xbox Series X hardware. Maintained by Juan Carlos Callejas Alamilla ([@Juanoxt890](https://github.com/Juanoxt890)). MIT licensed, following the original [BallisticaKit](https://github.com/efroemling/ballistica) license. Full documentation below (Spanish).
+
+---
+
 [![Build & Package BombSquad UWP](https://github.com/Juanoxt890/bombsquad-xbox/actions/workflows/build_xbox.yml/badge.svg)](https://github.com/Juanoxt890/bombsquad-xbox/actions/workflows/build_xbox.yml)
 [![Version](https://img.shields.io/badge/version-1.9.5.0-blue.svg)](https://github.com/Juanoxt890/bombsquad-xbox/releases)
 [![Platform](https://img.shields.io/badge/platform-Xbox%20Series%20X%20%7C%20S-green.svg)](https://www.xbox.com)
@@ -79,3 +83,15 @@ El repositorio cuenta con un pipeline completamente automatizado en `.github/wor
 ## 📄 Licencia
 
 Este proyecto está distribuido bajo la licencia **MIT** de acuerdo con la licencia original de [BallisticaKit](https://github.com/efroemling/ballistica).
+
+---
+
+## 🤝 Contributing / Contribuir
+
+Issues and pull requests are welcome. Please include your console model (Series S or X), the app version, and steps to reproduce. For build problems, attach the GitHub Actions run link.
+
+Se aceptan issues y pull requests. Incluye tu modelo de consola (Series S o X), la versión de la app y los pasos para reproducir el problema.
+
+## 👤 Maintainer
+
+**Juan Carlos Callejas Alamilla** ([@Juanoxt890](https://github.com/Juanoxt890)) — senior mobile engineer; sole maintainer of this port: Xbox platform layer, ANGLE/Direct3D 11 rendering, controller input, CI packaging and releases.
